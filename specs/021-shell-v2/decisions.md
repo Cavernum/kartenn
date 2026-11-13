@@ -535,3 +535,81 @@ Tranchés le 2026-11-03 par l'utilisateur, d'après les 11g, 11i et 11j :
   du changeset (`Version.motive`) est servi avec l'objet, à qui le lit, bien que les
   routes `/v1/changesets` le gardent sous `core.changeset.read`. Retenu (utilisateur,
   2026-11-13).
+
+## Questions du 2026-11-14 (tâche 24f, à arbitrer par l'utilisateur)
+
+Spec de la 24f, proposée le 2026-11-14 et non validée : amendement de REQ-021-32
+(requirements), de W10 (design, tableau « Ce qui reste de la 007 ») et du contrat
+d'écriture du SDK des plugins (design, § « Déplacement appliqué depuis un arbre de
+plugin »). Le design suit les recommandations ci-dessous ; aucune n'est retenue tant que
+l'utilisateur ne l'a pas dit. Point de départ : Q-021-16 (2026-11-11).
+
+- **Q-021-31 — Forme de l'API offerte au plugin.** Ce que le plugin demande : un
+  changement de parent appliqué tout de suite ; ce que le shell garde : le motif, le
+  `?approval=self`, la garde de version, l'envoi.
+  - (a) `write.move(op, node, target)`, entrée nouvelle à côté de `write.quick` ; issue
+    propre `MoveNow` (appliqué, proposé, annulé, non offert, refusé). Coût : une entrée et
+    un type de plus au contrat ; `draft.move` intact.
+  - (b) `draft.move(op, node, { now: true })` : la même fonction, une option. Coût : le type
+    rendu par `draft.move` s'élargit (appliqué, proposé, annulé) — chaque appelant revoit
+    ses cas ; « draft » nommerait une écriture qui ne passe pas par le brouillon.
+  - (c) Rien de neuf au SDK : le plugin demande le motif lui-même et appelle
+    `changesets.submit(…, { approvalSelf: true })`, déjà offert ; seule W10 est amendée.
+    Coût : nul en code, mais le shell ne contrôle ni le motif, ni l'opération, ni la garde
+    de version ; chaque plugin réécrit le parcours de `useMoves`.
+  - Recommandation : (a).
+- **Q-021-32 — Qui demande le motif, et ce que montre le shell.**
+  - (a) Un dialogue modal du shell (`Dialog` et `CommitForm`, calque `#k-layers`), ouvert
+    par le SDK (`writeHost.onAsk`) : la phrase « <nœud> sous <cible> » écrite d'après les
+    lectures du shell, motif prérempli, focus rendu à la ligne à la fermeture. Coût : un
+    dialogue là où une cellule a une ligne du motif sous sa grille (le shell ne peut pas
+    insérer de ligne dans le DOM du plugin) ; une lecture de plus par objet nommé, en
+    cache le plus souvent.
+  - (b) Une ligne du motif rendue par le plugin sous son arbre, composant de `@kartenn/ui`
+    tiré de `QuickApply.vue`, le motif passé à `write.move`. Coût : même rendu que
+    l'édition en place, mais le motif et la phrase sont ceux du plugin — le shell n'a plus
+    de geste ni de parole propres ; un composant de plus à `@kartenn/ui`.
+  - Recommandation : (a).
+- **Q-021-33 — Surface de sécurité.** Un plugin est du code de confiance, avec la session
+  (REQ-007-10, ADR 0025), et le SDK 1.0 lui offre déjà `write.quick`,
+  `changesets.submit`, `drafts.submit` et le client `api` : rien, dans le document, ne
+  l'empêche d'écrire sans geste.
+  - (a) Garantie de parcours : `write.move` n'envoie rien sans activation transitoire de
+    l'utilisateur, sans que l'opération soit exactement le changement de parent nommé,
+    sans `canMove`, sans `<type>.approval.self`, ni sans le motif du dialogue du shell ;
+    le design dit qu'elle protège de l'erreur d'un plugin honnête, pas d'un plugin
+    hostile ; les autres écritures du SDK restent offertes (REQ-021-25). Coût : contrôles
+    et tests dans le SDK ; aucune promesse de cloisonnement.
+  - (b) (a), et les écritures retirées du contrat public (`write.quick`,
+    `changesets.submit`, `drafts.submit`, méthodes d'écriture de `api` déplacées vers
+    `@kartenn/sdk/host`) : `draft.add`, `draft.move` et `write.move` seuls chemins
+    d'écriture offerts. Coût : REQ-021-25 amendée, contrat cassé (aucun plugin de `web/v2`
+    ne les emploie aujourd'hui) ; toujours pas une frontière (`fetch` reste), une tâche
+    de plus (24fe).
+  - (c) Cloisonnement réel : plugins dans un cadre d'une autre origine, pont par
+    `postMessage`. Coût : contredit l'ADR 0025, l'ADR 0038 (DOM léger, composants
+    partagés) et D17 ; hors de la 24f.
+  - Recommandation : (a) ; (b) si l'utilisateur veut que le contrat du SDK dise la règle
+    de W10 au lieu d'une convention.
+- **Q-021-34 — Le geste dans l'arbre** (`@kartenn/ui`, `MoveIntent.now`).
+  - (a) Clavier (Ctrl+X puis Ctrl+Entrée sur la cible), « Déplacer vers… » (Ctrl+Entrée
+    et l'action « Appliquer maintenant »), et un dépôt au pointeur avec Ctrl (⌘) tenu.
+    Coût : Ctrl tenu pendant un glisser signifie « copier » pour la plateforme
+    (`dropEffect`), invisible et sans équivalent au toucher.
+  - (b) Clavier et « Déplacer vers… » seulement ; un dépôt au pointeur va toujours au
+    brouillon. Coût : le pointeur seul passe par « Déplacer vers… » pour appliquer tout de
+    suite.
+  - (c) Aucun geste dans l'arbre : « Appliquer maintenant » seulement dans une action du
+    nœud (menu ou barre). Coût : REQ-021-32 (« avec Ctrl+Entrée ») amendée ; geste
+    différent de l'édition en place.
+  - Recommandation : (b).
+- **Q-021-35 — Version du SDK web 1.0** (et de `@kartenn/ui`).
+  - (a) Rester en `1.0.0` : pas de compatibilité avant le gel (consigne du 2026-10-23),
+    ajouts notés au CHANGELOG, plages `^1.0.0` des manifestes inchangées. Coût : un plugin
+    qui emploie `write.move` ne peut pas l'exiger par sa plage tant que le gel n'est pas
+    venu.
+  - (b) `1.1.0` (ajout compatible) : le plugin des machines déclare `sdk: ^1.1.0` et
+    `ui: ^1.1.0`, un shell plus ancien l'écarte `incompatible`. Coût : sens seulement le
+    jour où shell et plugins se livrent séparément ; à refaire à chaque ajout.
+  - (c) `2.0.0` : seulement si Q-021-33 (b) retire des écritures du contrat (rupture).
+  - Recommandation : (a).

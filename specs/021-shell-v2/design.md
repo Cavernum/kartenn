@@ -58,7 +58,7 @@ sont gardées, amendées ou remplacées ainsi.
 | REQ-007-34 à 41 (E2E, émetteur, origine, navigateurs, licences, ajouts à l'API) | gardées | captures de la 020 en plus |
 | W1 à W6, W8, W9, W14 à W16, W18 | gardées | — |
 | W7 (SDK seule instance partagée) | amendée | ADR 0038 |
-| W10 (écriture) | amendée | édition en place (X15) |
+| W10 (écriture) | amendée | édition en place (X15) ; *proposé le 2026-11-14, à valider* : déplacement d'un arbre de plugin appliqué par le shell pour son compte (tâche 24f, § « Déplacement appliqué depuis un arbre de plugin ») |
 | W11 (vue-i18n) | gardée | D-1 : Vue 3 |
 | W12 (Reka UI, jetons) | remplacée | 020, ADR 0036 |
 | W13 (budgets) | remplacée | X30 |
@@ -496,7 +496,9 @@ sequenceDiagram
   (réponse appliquée) ; pour un brouillon, la simulation valide marque le nœud « déplacé
   dans le brouillon » à sa place d'origine, l'aperçu montrant la nouvelle place ; refus
   (simulation invalide, 422, 403, 412) → `moveState = { refused }` avec code, nœud
-  inchangé.
+  inchangé. Dans un arbre rendu par un plugin, le changeset immédiat passe par le shell
+  (proposé le 2026-11-14, à valider : § « Déplacement appliqué depuis un arbre de
+  plugin »).
 - **Invariant** (REQ-021-34) : la garde du composant (REQ-020-32) est active dans les
   parcours ; le test de propriété de bout en bout (tâche 24) génère des suites aléatoires
   de déplacements et de modifications de valeur à graine fixée, puis lit l'arbre rendu
@@ -815,6 +817,151 @@ Manifeste (ajouts) :
   vue : un plugin change la requête en suivant un lien (à trancher : `navigate`,
   `context.route` au SDK).
 
+### Déplacement appliqué depuis un arbre de plugin (tâche 24f)
+
+*Proposé le 2026-11-14, à valider par l'utilisateur ; rien n'en est implémenté.* Les
+formes ci-dessous suivent les recommandations des questions Q-021-31 à 35
+([`decisions.md`](decisions.md), « Questions du 2026-11-14 ») ; chaque question dit ce
+qu'une autre option changerait ici. Arbitrage de départ : Q-021-16 (2026-11-11), l'écriture
+passe par le shell pour le compte du plugin.
+
+**Constat** (code de main `337fdae9`) :
+
+- Le SDK 1.0 offre déjà aux plugins des écritures que le shell ne voit pas passer :
+  `write.quick` (`PATCH ?approval=self`, motif fourni par l'appelant),
+  `changesets.submit`, `drafts.submit`, et le client `api` (`post`, `patch`) ; REQ-021-25
+  les veut (« aides d'écriture », « soumission »). « Un plugin n'envoie pas de changeset »
+  (W10 selon la 18b) est une convention des plugins de première partie, ni un contrat du
+  SDK ni une frontière : un plugin est du code de confiance, dans le document, avec la
+  session de l'utilisateur (REQ-007-10, ADR 0025) ; aucune API du même document ne
+  l'empêche d'appeler `fetch` sur l'API.
+- Aucun arbre ne sait dire « appliquer maintenant » d'un dépôt : l'intention `MoveIntent`
+  du `TreeGrid` (020, « Contrat de déplacement ») n'a que `node` et `target`. Dans le shell,
+  l'application immédiate d'un déplacement n'existe que par « Changer de parent… » du
+  panneau d'édition (`useMoves` de `views/edit/moves.ts` : `now`, motif du panneau,
+  `changesets.submit` avec `approvalSelf`, version lue en `expected`).
+- `HostingTree.vue` (18cd) met chaque dépôt au brouillon par `draft.move` ; son opération
+  `machines.update_machine` ne porte pas de version (aucune garde).
+
+**Geste** (`@kartenn/ui`, Q-021-34) : `MoveIntent` gagne `now?: true`. Au clavier, après
+Ctrl+X, Ctrl+Entrée sur la cible (au lieu de Ctrl+V) ; dans « Déplacer vers… »,
+Ctrl+Entrée dans la liste des cibles, ou l'action « Appliquer maintenant » à côté de
+« Déplacer ». Un dépôt au pointeur va toujours au brouillon : le pointeur seul atteint
+l'application immédiate par « Déplacer vers… » (WCAG 2.5.7 y pourvoit déjà). La région
+d'état de l'arbre dit « demandé, à appliquer maintenant ». Le composant n'écrit rien : il
+transmet l'intention, comme aujourd'hui.
+
+**API** (`@kartenn/sdk`, Q-021-31) : une entrée à part, à côté de la modification rapide ;
+`draft.move` est inchangé.
+
+```ts
+export const write: {
+  quick(req: QuickWrite): Promise<WriteOutcome>;
+  // Le changement de parent `op` de `node` sous `target` (`null` : aucun parent), appliqué
+  // tout de suite par le shell après son propre dialogue du motif ; jamais optimiste.
+  move(op: Operation, node: MoveSubject, target: MoveSubject | null): Promise<MoveNow>;
+};
+export type MoveNow =
+  | { kind: "applied"; changeset: string | null; warnings: readonly Violation[] }
+  | { kind: "proposed"; changeset: string | null; review: string; reason: PendingReason | null }
+  | { kind: "cancelled" }                                   // dialogue refermé : rien envoyé
+  | { kind: "unoffered"; why: "gesture" | "operation" | "approval" | "host"; permission?: string }
+  | { kind: "refused"; verdict: Extract<MoveVerdict, { ok: false }> } // contrôle du SDK
+  | Refusal<Submission>;                                    // 412, 422, 403, réseau
+```
+
+**Contrôles du SDK**, dans l'ordre, avant tout dialogue ; le premier qui échoue rend son
+issue, et rien n'est demandé ni envoyé :
+
+1. *Geste* : une activation transitoire de l'utilisateur en cours
+   (`navigator.userActivation.isActive`, WHATWG HTML, « Tracking user activation ») —
+   la touche ou le clic du
+   geste ; sinon `unoffered: gesture`. Un plugin n'ouvre pas le dialogue de lui-même.
+2. *Opération* : exactement le changement de parent de `node` vers `target` — `op` égal au
+   nom de l'opération de `PARENTS[node.type].via` (table tirée du contrat), `id` = `node.id`,
+   le seul membre du parent en plus (`host`, `parent`, `anchor`), qui désigne `target`
+   (ou `null`) ; sinon `unoffered: operation`. Le geste ne fait passer aucune autre
+   écriture.
+3. *Cible* : `canMove(node, target, env)` du SDK, avec les droits et le présent du contexte
+   (sans les ancêtres, que seul l'hôte de l'arbre a lus : le cycle reste à son contrôle et
+   au serveur) ; refus → `refused`.
+4. *Droit d'appliquer* : `<type>.approval.self` du nœud (dérivé comme `writeRight` de
+   `data/moves.ts`) ; sans lui `unoffered: approval`, avec la permission. Le plugin met
+   alors le déplacement au brouillon (`draft.move`) et dit la permission, comme l'édition
+   en place sans `X.approval.self` (§ « Édition en place »).
+5. *Hôte* : aucun shell branché (`writeHost.onAsk` absent, un plugin hors du shell) →
+   `unoffered: host`.
+
+**Dialogue du shell** (Q-021-32) : `writeHost.onAsk(handler)` de `@kartenn/sdk/host`
+(comme `draftHost.onAdd`, hors du contrat semver) ; le shell y branche un dialogue modal
+(`Dialog` et `CommitForm` de `@kartenn/ui`, calque `#k-layers`) :
+
+- titre « Appliquer maintenant le déplacement » ; la phrase « <nœud> sous <cible> » écrite
+  par le shell à partir de ses propres lectures (`reads.object` des deux identifiants,
+  sorte par `label`), jamais d'un texte du plugin ;
+- motif prérempli « Déplacer <nœud> sous <cible> » (comme `edit.motiveQuick` de la
+  modification rapide), modifiable, requis ; « Appliquer » (Entrée, Ctrl+Entrée) envoie ;
+  Échap, la croix ou « Annuler » rendent `cancelled` ;
+- le focus revient à l'élément qui l'avait à l'ouverture (la ligne de l'arbre du plugin) ;
+- un seul dialogue à la fois : une demande pendant qu'un dialogue est ouvert rend
+  `unoffered: gesture`.
+
+**Envoi** (SDK, une fois le motif rendu) : la garde `expect` de la version lue (Q-021-21 ;
+lue par identifiant comme `versionOf` de `useMoves`, jamais envoyée sans elle) puis
+l'opération, `POST /v1/changesets?approval=self` sous une clé d'idempotence propre au
+geste ; aucune écriture du cache avant la réponse (X33). Appliqué : l'objet et toutes les
+listes invalidés et relus avant la réponse (`submitted`, X24), le nœud est où ses lectures
+le montrent. 202 : rien n'a bougé, `proposed` avec sa raison
+(`changeset.approval.self.missing`, `changeset.approval.self`, REQ-024-13). 412 (version
+changée depuis la lecture), 422, 403, réseau : `Refusal` avec ses violations et leurs
+règles.
+
+**Plugin** (`HostingTree.vue`) : `onMove` d'une intention `now` appelle `write.move` ; le
+nœud est « en attente » (`moveState: 'pending'`) du geste à l'issue, dialogue ouvert
+compris ; `cancelled` le rend à l'état normal sans rien dire ; `applied` dit le
+déplacement et ses avertissements avec leurs codes ; `proposed` dit « proposé en revue »,
+la raison et son code, et le lien du changeset ; un refus laisse le nœud à sa place,
+`{ refused }` avec le code ; `unoffered: approval` passe par `draft.move` (ci-dessus).
+
+```mermaid
+sequenceDiagram
+  participant U as Utilisateur
+  participant T as TreeGrid (plugin)
+  participant P as Plugin
+  participant K as SDK
+  participant H as Shell (dialogue)
+  participant S as Serveur
+  U->>T: Ctrl+X, Ctrl+Entrée sur la cible
+  T->>P: move({ node, target, now })
+  P->>K: write.move(op, node, target)
+  K->>K: geste, opération, canMove, approval.self
+  K->>H: onAsk(node, target)
+  H-->>U: dialogue du motif (mots du shell)
+  P-->>T: moveState « en attente »
+  alt Appliquer
+    H-->>K: motif
+    K->>S: POST /v1/changesets?approval=self (expect, opération)
+    S-->>K: 200 / 202 / 412 / 422 / 403
+    K-->>P: applied (listes relues) / proposed / Refusal
+  else Annuler
+    H-->>K: aucun motif
+    K-->>P: cancelled (rien envoyé)
+  end
+```
+
+**Ce que ce n'est pas** (Q-021-33) : une garantie du *parcours* offert par le SDK, non un
+cloisonnement. Elle tient contre l'erreur d'un plugin honnête (un changeset sans geste,
+sans motif, ou une autre écriture sous le nom d'un déplacement) et donne au motif du
+journal la parole de l'utilisateur ; elle ne tient pas contre un plugin hostile, qui garde
+la session (REQ-007-10) : la défense reste l'installation par l'exploitant, l'empreinte
+SRI et la CSP (ADR 0025). Les autres écritures du SDK (REQ-021-25) restent offertes.
+
+**Versions** (Q-021-35) : avant le gel, aucune compatibilité à garder ; `SDK_VERSION`
+et la version de `@kartenn/ui` restent `1.0.0`, les ajouts (`write.move`, `MoveNow`,
+`MoveIntent.now`) notés au CHANGELOG ; les plages des manifestes (`^1.0.0`) ne changent
+pas. ADR 0038 n'est pas touchée (le partage de `@kartenn/ui` et ses plages gardent leurs
+règles) ; ADR 0025 non plus (le code de confiance est la prémisse de Q-021-33).
+
 ## Budgets (REQ-021-30)
 
 Projet Playwright `budgets` de `bench-web` (`web/v2/e2e/budgets.config.ts`, contre
@@ -997,3 +1144,7 @@ plugins, amende 0025), acceptées le 2026-10-23 ; ADR 0011 et D17 inchangées.
   https://tanstack.com/query/latest/docs/framework/vue/guides/important-defaults ;
   `…/guides/optimistic-updates`.
 - WCAG 2.2, 2.1.4 « Character Key Shortcuts » : https://www.w3.org/TR/WCAG22/#character-key-shortcuts.
+- Activation de l'utilisateur (tâche 24f, proposé) : WHATWG HTML, « Tracking user
+  activation » et interface `UserActivation`,
+  https://html.spec.whatwg.org/multipage/interaction.html ; WCAG 2.2, 2.5.7 « Dragging
+  Movements » : https://www.w3.org/TR/WCAG22/#dragging-movements.
