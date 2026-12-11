@@ -53,6 +53,8 @@ const {
   sent,
   list,
   rows,
+  offset,
+  count,
   failed,
   nextFailed,
   refreshFailed,
@@ -141,12 +143,12 @@ const exportLines = computed(() => {
 });
 
 const number = computed(() => new Intl.NumberFormat(locale.value));
-const total = computed(() => (complete.value ? number.value.format(rows.value.length) : undefined));
+const total = computed(() => (complete.value ? number.value.format(count.value) : undefined));
 const countText = computed(() =>
   t(
     complete.value ? "views.list.count" : "views.list.loaded",
-    { n: number.value.format(rows.value.length) },
-    rows.value.length,
+    { n: number.value.format(count.value) },
+    count.value,
   ),
 );
 const hasFilters = computed(() => filters.value.some((filter) => !filter.draft));
@@ -218,7 +220,8 @@ function clearFilters(): void {
       :loading="list.isPending.value"
       :loading-rows="8"
       :filtered="filtered"
-      :row-count="complete ? rows.length : -1"
+      :row-count="complete ? count : -1"
+      :row-offset="offset"
       @filter="onColumnFilter"
       @update:selected="onSelected"
       @activate="onActivate"

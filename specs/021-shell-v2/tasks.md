@@ -9064,7 +9064,7 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
       trace CDP ; `web/v2/shell/src/views/ListView.vue`, `DataGrid.vue` (ce que la page
       tient : grille défilante, en-tête collant, observateurs)
     - dépend de : 22o
-- [ ] 22p. Place des lignes d'une liste passé dix pages : le shell ne passe jamais
+- [x] 22p. Place des lignes d'une liste passé dix pages : le shell ne passe jamais
   `rowOffset` à `DataGrid` ; la première page lâchée (`MAX_PAGES`), `aria-rowindex`
   repart de 2 pour la première ligne gardée et `aria-rowcount` dit les lignes gardées
   (`rowCount` = `rows.length` une fois la liste complète) : un lecteur d'écran annonce une
@@ -9073,11 +9073,42 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
   l'écart depuis les pages du cache ; parcours `records` « past ten pages… » étendu :
   après la onzième page, la dernière ligne en vue garde son `aria-rowindex` (1 001) et
   `aria-rowcount` reste le total
-  - où : `web/v2/shell/src/views/ListView.vue` (`:row-count`, vers la ligne 377),
-    `ChangesetsView.vue` (vers 156), `AuditView.vue` (vers 214), `ImportsView.vue`
-    (vers 91), `views/list.ts` (`rows`, `complete`), `prefetch/nextPage.ts`
-    (`droppedRows`), prop `rowOffset` de `DataGrid` (déjà là, état `paged` du catalogue)
+  - où : `web/v2/shell/src/views/ListView.vue` (`:row-count`, `:row-offset`, vers la
+    ligne 386), `changesets/ChangesetsView.vue` (vers 165), `changesets/ProposalsView.vue`
+    (vers 93), `admin/AuditView.vue` (vers 223), `admin/ImportsView.vue` (vers 101),
+    `views/list.ts` (`rows`, `offset`, `count`, `complete`), `prefetch/nextPage.ts`
+    (`droppedRows`, `followHead`, `rowOffset`), prop `rowOffset` de `DataGrid` (déjà là,
+    état `paged` du catalogue)
   - dépend de : 22f
+  - fait le 2026-12-11 : `prefetch/nextPage.ts` tient la place de la tête des pages
+    (`followHead`, dans l'observateur synchrone de `useNextPage` : 0 pour la première page,
+    les lignes lâchées ajoutées à la place d'avant, la même tête garde la sienne) et la
+    rend par `rowOffset(data)` ; `useFilteredList` (`views/list.ts`) donne `offset` et
+    `count` (`offset + rows.length`), passés à la `DataGrid` (`:row-offset`,
+    `:row-count="complete ? count : -1"`) par `ListView`, `ChangesetsView`,
+    `ProposalsView`, `AuditView`, `ImportsView` et `PropertiesView`. Tests : `shell/test/prefetch.test.ts`
+    (« places the first row kept in its whole list… ») ; parcours `records` « past ten
+    pages… » étendu (`aria-rowindex` 1 001 gardé après la onzième page, `aria-rowcount`
+    à `-1` tant qu'une page reste, puis le total plus un, la dernière ligne à cette place).
+    Vérification : `k-web2-check --base main`, `k-web2-e2e records.spec.ts -g "past ten
+    pages"` (Chromium et Firefox).
+  - choix : la place est tenue par curseur de tête (table du module, `places`), ni par
+    vue ni par objet de pages : un curseur porte les filtres et les dates de sa liste, et
+    une liste relue depuis sa tête le garde. Le trajet relevé par la revue est réel (liste
+    lue jusqu'à la onzième page, fiche ouverte, plus de 30 s, survol du lien de retour :
+    `queriesOf` rend la lecture de la vue, `prefetchInfiniteQuery` relit depuis la tête
+    gardée, nouvel objet de pages) : la place y survit, comme après le `fetchInfiniteQuery`
+    de la palette ou de `BindingDialog` sur la clé d'une vue (test « keeps the place of a
+    list read again while no view observes it »). Le compte visible (total près du titre,
+    pied « n chargés ») lit `count` lui aussi, pour ne pas contredire `aria-rowcount`
+    passé dix pages ; `ProposalsView` et `PropertiesView` (celle-ci par
+    `rowOffset(list.data.value)`), même défaut, corrigées avec les quatre vues de l'entrée.
+  - reste : une tête qui avance pendant qu'aucune vue n'observe la liste (une page lue à la
+    fin hors observation, que rien ne fait aujourd'hui) n'est pas suivie ; le total reste
+    celui des lignes lâchées telles qu'elles ont été lues, faux si une relecture aurait
+    changé le nombre de lignes d'une page lâchée ; `places` garde une entrée par tête
+    passée, pour la session ; `useFilteredList` (`offset`, `count`) sans test unitaire, la
+    justesse de leur lecture tenant au `flush: "sync"` de l'observateur de `useNextPage`.
 - [x] 22h. Shell initial à 302,2 Ko gzip (budget 300 Ko) : trouver les 2,2 Ko en trop
   (import statique devenu lourd, module à charger à la demande) — verify :
   `web/v2/shell/scripts/shell-size.ts` ≤ 300 Ko

@@ -11,7 +11,7 @@ import { checkFilter, type Filter, type FilterModel, type GridWindow } from "@ka
 import { computed, ref, shallowRef, watch, type ComputedRef, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useInfiniteQuery, type UseInfiniteQueryResult } from "../data/query.ts";
-import { useNextPage, type ListWindow } from "../prefetch/nextPage.ts";
+import { rowOffset, useNextPage, type ListWindow } from "../prefetch/nextPage.ts";
 import { useTime } from "../time/index.ts";
 import { problemSlug } from "../problems/index.ts";
 import { carrierOf, rowsOf, useDeclarations, useFilterWords } from "./data.ts";
@@ -43,6 +43,13 @@ export interface FilteredList<T> {
   sent: ComputedRef<Filters>;
   list: UseInfiniteQueryResult<unknown>;
   rows: ComputedRef<T[]>;
+  /**
+   * The rows of the list before the first of `rows`: those of the pages the cache dropped
+   * past ten (`rowOffset` of `DataGrid`, task 021-22p).
+   */
+  offset: ComputedRef<number>;
+  /** The rows read so far, those dropped with them: the whole list once `complete`. */
+  count: ComputedRef<number>;
   /** The list failed before any row was read (not its next page, nor a read again). */
   failed: ComputedRef<boolean>;
   /** The list read again refused: the rows read kept, the refusal said above them. */
@@ -201,6 +208,11 @@ export function useFilteredList<T>(
   const rows = computed(() => rowsOf(list.data.value) as unknown as T[]);
   const view = ref<ListWindow>({ end: 0, size: 0 });
   useNextPage(list, view);
+  // `rowOffset` reads a table that is not reactive: right because the watcher of the pages
+  // of `useNextPage` is synchronous (`flush: "sync"`), the head placed as the pages change,
+  // before anything reads this again.
+  const offset = computed(() => rowOffset(list.data.value));
+  const count = computed(() => offset.value + rows.value.length);
 
   // A refused cursor (expired, or of another list): the list starts again from its first
   // page, and says so.
@@ -225,6 +237,8 @@ export function useFilteredList<T>(
     sent,
     list: list as UseInfiniteQueryResult<unknown>,
     rows,
+    offset,
+    count,
     // A list read again and refused in passing keeps its rows: swapped for the error state,
     // they came back at the top once it passed, the pages read below the view out of
     // sight. Refused for good (401, 403, 404…), its rows go (task 021-11p9).

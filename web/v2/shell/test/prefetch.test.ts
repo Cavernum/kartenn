@@ -8,7 +8,14 @@ import { createMemoryHistory, createRouter, type Router, type RouteRecordRaw } f
 import { useInfiniteQuery } from "../src/data/query.ts";
 import { installPrefetch, queriesOf } from "../src/prefetch/intent.ts";
 import KLink from "../src/prefetch/KLink.vue";
-import { droppedRows, nearEnd, useNextPage, type PagedList } from "../src/prefetch/nextPage.ts";
+import {
+  droppedRows,
+  followHead,
+  nearEnd,
+  rowOffset,
+  useNextPage,
+  type PagedList,
+} from "../src/prefetch/nextPage.ts";
 import { childrenIntent } from "../src/prefetch/tree.ts";
 
 // Prefetch on intent, the shell's part (REQ-021-22; design « Préchargement »): the reads
@@ -449,6 +456,89 @@ describe("next page of a list", () => {
     // A head never read before (the list read anew elsewhere), or nothing before.
     expect(droppedRows(before, pages(["x9", "c3"]))).toBe(0);
     expect(droppedRows(undefined, pages(["c2"]))).toBe(0);
+  });
+
+  it("places the first row kept in its whole list, from the pages of the cache", () => {
+    const pages = (params: (string | null)[], rows = 100) => ({
+      pages: params.map(() => ({
+        data: { items: Array.from({ length: rows }), links: {} },
+        etag: null,
+      })),
+      pageParams: params,
+    });
+    /** `now` after `before`, and where its first row stands. */
+    const next = (before: ReturnType<typeof pages> | undefined, now: ReturnType<typeof pages>) => {
+      followHead(before, now);
+      return rowOffset(now);
+    };
+    // Nothing read, pages never followed, the first pages of a list: its first row.
+    expect(rowOffset(undefined)).toBe(0);
+    expect(rowOffset(pages(["h2"]))).toBe(0);
+    const first = pages([null, "h2", "h3"]);
+    expect(next(undefined, first)).toBe(0);
+    // A page read at the end, none dropped.
+    const grown = pages([null, "h2", "h3", "h4"]);
+    expect(next(first, grown)).toBe(0);
+    // The first page dropped (100 rows), then two at once (of 40 rows): the drops add up.
+    const second = pages(["h2", "h3", "h4", "h5"], 40);
+    expect(next(grown, second)).toBe(100);
+    const fourth = pages(["h4", "h5", "h6"]);
+    expect(next(second, fourth)).toBe(180);
+    // Read again from its head, each next page under a new cursor: the same place.
+    const again = pages(["h4", "i5", "i6"]);
+    expect(next(fourth, again)).toBe(180);
+    // Another list shown meanwhile, then these pages again from the cache: their place.
+    const other = pages([null, "o2"]);
+    expect(next(again, other)).toBe(0);
+    expect(next(other, again)).toBe(180);
+    // Read again while nothing followed them (other pages, the same head): their place.
+    expect(rowOffset(pages(["h4", "j5"]))).toBe(180);
+    // The list started again from its first page (a refused cursor, other filters).
+    expect(next(again, pages([null]))).toBe(0);
+    // A head the pages before never held, never followed: counted from the rows kept.
+    expect(next(again, pages(["x9", "x10"]))).toBe(0);
+  });
+
+  it("keeps the place of a list read again while no view observes it", async () => {
+    // Eleven pages of two rows, each read saying its own version: the first page dropped
+    // by the cache; the list left, stale, then read again on the intent of a link back
+    // (`prefetchInfiniteQuery` from the head kept), its pages a new object of the cache.
+    let version = 1;
+    serve((url) => {
+      const n = Number(/cursor=k(\d+)/.exec(url)?.[1] ?? 1);
+      return {
+        items: [
+          { id: `${n}a`, version },
+          { id: `${n}b`, version },
+        ],
+        links: n < 11 ? { next: `/v1/prefixes?cursor=k${n + 1}` } : {},
+      };
+    });
+    const options = reads.list("/v1/prefixes", {});
+    const scope = effectScope();
+    const list = scope.run(() => {
+      const list = useInfiniteQuery(options);
+      // No window: the pages are asked for below, one at a time.
+      useNextPage(list, ref({ end: 0, size: 0 }));
+      return list;
+    })!;
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.waitFor(() => expect(list.data.value?.pages).toHaveLength(1));
+    for (let n = 2; n <= 11; n++) await list.fetchNextPage();
+    const shown = list.data.value!;
+    expect(shown.pageParams).toHaveLength(10);
+    expect(shown.pageParams[0]).toBe("/v1/prefixes?cursor=k2");
+    expect(rowOffset(shown)).toBe(2);
+    scope.stop();
+
+    await vi.advanceTimersByTimeAsync(31_000);
+    version = 2;
+    await queryClient.prefetchInfiniteQuery(options);
+    const again = queryClient.getQueryData<typeof shown>(options.queryKey)!;
+    expect(again).not.toBe(shown);
+    expect(again.pageParams[0]).toBe("/v1/prefixes?cursor=k2");
+    expect(again.pages[0]!.data.items[0]).toMatchObject({ version: 2 });
+    expect(rowOffset(again)).toBe(2);
   });
 
   it("follows the link to the next page of a list of the cache", async () => {

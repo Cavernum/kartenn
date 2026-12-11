@@ -54,6 +54,38 @@ export function droppedRows(before: Pages, now: Pages): number {
 }
 
 /**
+ * The rows before a page, by its cursor: those of the pages the cache dropped before it.
+ * By cursor rather than by the pages read: a cursor carries the filters and the dates of
+ * its list, so it names one page of one list, and a list read again from its head keeps
+ * that cursor (`prefetchInfiniteQuery` on the intent of a link, `fetchInfiniteQuery`),
+ * even while no view observes it, its pages a new object of the cache. An entry per head
+ * a list had past `MAX_PAGES`, kept for the session.
+ */
+const places = new Map<unknown, number>();
+
+/**
+ * Where the first row of `data` stands in its whole list: the rows of the pages the cache
+ * dropped before it (`MAX_PAGES`), 0 for a list read from its first page or a head never
+ * followed by `followHead`. The grid counts its rows from it (`rowOffset` of `DataGrid`,
+ * task 021-22p).
+ */
+export function rowOffset(data: Pages): number {
+  const head = data?.pageParams[0];
+  return head == null ? 0 : (places.get(head) ?? 0);
+}
+
+/**
+ * Keeps the place of the head of `now`, the pages that follow `before`: a head among the
+ * pages of `before` stands after the rows dropped before it. Nothing else moves a place:
+ * the first page of a list stands at 0, and the same head (a page read at the end, the
+ * list read again from its head, observed or not) keeps the place its cursor was given.
+ */
+export function followHead(before: Pages, now: Pages): void {
+  const dropped = droppedRows(before, now);
+  if (dropped > 0) places.set(now!.pageParams[0], rowOffset(before) + dropped);
+}
+
+/**
  * Reads the next page of `list` whenever its window nears the end, one page at a time: not
  * while a read of the list is under way, nor after the last page, nor after a failed next
  * page (a refused prefetch is ignored, design « Erreurs ») until the list is read again —
@@ -68,6 +100,9 @@ export function droppedRows(before: Pages, now: Pages): number {
  * window as it stands; and a host that gives no window after its head moved (rows not
  * anchored, the same indexes in view) has the window it gave counted among the rows kept
  * two frames later, so that nothing is held back at the end of the list.
+ *
+ * It also follows the head of the pages (`followHead`), for `rowOffset` to say where the
+ * first row kept stands in the whole list.
  */
 export function useNextPage(list: PagedList, view: MaybeRefOrGetter<ListWindow>): void {
   /** The pages of the list when the window was last given. */
@@ -80,6 +115,7 @@ export function useNextPage(list: PagedList, view: MaybeRefOrGetter<ListWindow>)
   watch(
     () => list.data.value,
     (data, before) => {
+      followHead(before, data);
       if (droppedRows(before, data) === 0) {
         given.value = data;
         return;
