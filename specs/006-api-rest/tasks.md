@@ -1528,6 +1528,12 @@ routeur complet, sauf mention « vrai TCP ».
   corps de l'autre ; un droit retiré ne laisse pas de corps servi sans revalidation)
   - où : `crates/kartenn-rest/src/dated.rs` (30-34, 340), `specs/006-api-rest/decisions.md`
     (décision de cache, ligne ≈ 442), `web/v2/sdk/src/data/cache.ts` (déconnexion)
+  - arbitré par l'utilisateur le 2026-12-11 : revalidation et purge — tout corps qui
+    dépend des droits est servi `private, no-cache` avec son `ETag` (chaque lecture
+    revalide, le serveur rejuge les droits), et la déconnexion vide le cache
+    (`Clear-Site-Data` et cache du SDK). Écartées : revalidation sans purge ; durée bornée
+    avec `Vary` sur l'authentification. La tâche commence par la décision de cache
+    amendée (`decisions.md`) ; budgets de navigation dans le passé à remesurer.
 - [x] 35. Oracle des filtres par clé d'un objet lié (antérieur, relevé par la 33a) :
   `domain=<slug>` et `parent=<slug>` répondent sur la clé d'un lié que l'appelant ne peut
   pas lire — un filtre sur un lié illisible doit répondre comme sur un lié inconnu.

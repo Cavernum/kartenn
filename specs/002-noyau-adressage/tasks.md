@@ -826,7 +826,9 @@ voir [`../README.md`](../README.md). « verify » = commande ou test qui prouve 
     - reste : un refus `policy.admin` de qui applique ne nomme pas, dans la raison de
       l'auteur, les politiques d'approbation (hors `kinds_in_force`), gardées pour l'audit ;
       coût : une lecture de plus par refus d'application (banc de la 29d7, point 1)
-  - [ ] 29d5. (à arbitrer) La prolongation d'un flux terminé (F20) : `plan_update`
+  - [ ] 29d5. (arbitré par l'utilisateur le 2026-12-11 : option A — un flux terminé
+    répond `core.reference.unknown` comme un flux absent, REQ-011-4 et F20 amendées, règle
+    `flow.update.ended` retirée ; options B et C écartées) La prolongation d'un flux terminé (F20) : `plan_update`
     (`crates/kartenn-flow/src/handler.rs`, `UPDATE_ENDED`) refuse `flow.update.ended` à la
     planification, avant les droits, sur le flux lu par la complétion : un auteur sans
     droit sur un flux distingue un flux terminé d'un flux inconnu ou hors d'atteinte

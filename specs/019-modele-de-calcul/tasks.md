@@ -1910,6 +1910,11 @@ avancent en parallèle sur des crates disjointes ; 12 et 13 (politique, flux) at
     le `PUT` du namespace, `GET /v1/kube-tracked-labels` de même (Q-019-43) ; le connecteur
     lit ses clés suivies effectives par une route du cluster, sous `kube.observation.record`
     sur le domaine des pods (Q-019-44)
+  - arbitré par l'utilisateur le 2026-12-11 : `If-Match` exigé sur les deux `PUT`
+    (valeurs admises d'un namespace, clés suivies), 428 sans, 412 sur un ensemble changé,
+    comme `PATCH` et `DELETE` ; l'ETag d'un ensemble vide est défini. Options écartées :
+    sans garde (dernier écrit gagne), garde facultative. Travail du 2026-11-13 à reprendre
+    du worktree `tache-019-8d` (base ancienne : contrat et `schema.d.ts` à régénérer).
 - [ ] 8e. Rôles livrés, événements et catalogue : `reader`, `editor`, `approver`
   tiennent les `kube.<type>.read`, `approver` les `kube.<type>.apply`, aucun
   `kube.observation.*` ni `kube.settings.*` ; un abonné filtré sur `types=kube.workload`

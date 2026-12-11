@@ -9465,6 +9465,11 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     `frame/ShellFrame.vue` (les commandes des plugins), `web/v2/plugins/machines/` ;
     modèle : `test/writes.test.ts`
   - touche le contrat du SDK des plugins (contexte) : à arbitrer avant code, avec la 24f
+  - arbitré par l'utilisateur le 2026-12-11 : la largeur du cadre publiée dans le contexte
+    du SDK à côté de la période, et les écritures et commandes de palette des plugins par
+    la porte du shell (motif `narrow`). Écartées : porte du shell seule sans largeur
+    publiée ; plugins exemptés de REQ-021-29. L'arbitrage de la 24f reste ouvert et ne
+    retient pas cette tâche.
   - dépend de : 21c
 - [x] 21h. Même rang partout : la raison durable (droit manquant, objet livré, portée plus
   large, auteur d'un changeset) avant la porte d'écriture (`past`, `narrow`) dans les vues
