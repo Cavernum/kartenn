@@ -337,6 +337,27 @@ Acceptation :
 - Cible sur laquelle l'utilisateur n'a pas le droit d'écriture : refus avec motif.
 - Sous `as_of` : aucun glisser possible.
 
+*Amendement du 2026-11-14 (tâche 24f, Q-021-31 à 35), validé par l'utilisateur le
+2026-12-11* : dans un arbre rendu par un plugin
+(l'hébergement des machines), Ctrl+Entrée sur un dépôt accepté demande au shell
+d'appliquer le déplacement tout de suite ; le shell demande lui-même le motif, contrôle
+que l'écriture est bien ce changement de parent et l'envoie avec `?approval=self` pour le
+compte du plugin (design, § « Déplacement appliqué depuis un arbre de plugin »). Le
+plugin n'écrit ni motif ni changeset ; le nœud reste à sa place, « en attente », jusqu'à
+la réponse (REQ-021-33). Acceptation proposée :
+- Arbre de l'hébergement : Ctrl+X sur une machine, Ctrl+Entrée sur un hôte accepté → le
+  dialogue du motif du shell, prérempli ; appliqué : un changeset, aucune opération au
+  brouillon, la machine relue sous son nouvel hôte, « en attente » à sa place jusque-là.
+- Dialogue refermé (Échap, « Annuler ») : rien n'est envoyé, la machine reste à sa place,
+  le focus revient à sa ligne.
+- Sans `machines.approval.self` : aucun dialogue, le déplacement va au brouillon et la
+  permission manquante est dite (comme l'édition en place, design « Édition en place »).
+- Refus du serveur (422, 403, 412) : la machine à sa place, l'état « refusé » avec le code.
+- Cible refusée par `canMove` : rien n'est demandé ni envoyé.
+- Un plugin qui demande l'écriture hors d'un geste de l'utilisateur, ou pour une autre
+  opération que le changement de parent du nœud vers la cible nommée : aucun dialogue,
+  rien n'est envoyé.
+
 #### REQ-021-33 — Aucun optimisme pour un déplacement
 Même au présent, un déplacement ne doit **jamais** être affiché à sa nouvelle place avant
 que la simulation du changeset ou la réponse du serveur ne le confirme ; jusque-là, le

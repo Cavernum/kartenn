@@ -6366,6 +6366,78 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     vers la ligne 61) ; ADR 0025 (plugins web), ADR 0038 (partage des composants avec les
     plugins)
   - dépend de : 24, 18c ; arbitrage de la spec par l'utilisateur
+  - spec proposée le 2026-11-14 (main `337fdae9`), **validée par l'utilisateur le 2026-12-11** (Q-021-31 (a), 32 (a), 33 (a), 34 (b), 35 (a)) : REQ-021-32 (amendement
+    et acceptation proposés), W10 (design, tableau « Ce qui reste de la 007 » ; 007,
+    `decisions.md` W10), design § « Déplacement appliqué depuis un arbre de plugin » (API
+    `write.move`, contrôles du SDK, dialogue du motif du shell, envoi, plugin) ; questions
+    Q-021-31 à 35 (`decisions.md`, « Questions du 2026-11-14 »), arbitrées. ADR 0038 et
+    0025 non touchées (design, § « Versions »). Constat : le SDK 1.0 offre déjà aux plugins
+    `write.quick`, `changesets.submit`, `drafts.submit` et `api` — « un plugin n'envoie pas
+    de changeset » (18b) est une convention, pas un contrat (Q-021-33). Implémentation
+    découpée en 24fa à 24fd (24fe sans objet : Q-021-33 (b) écartée) ; la `verify` ci-dessus y est répartie, la 24f se coche avec la dernière.
+- [ ] 24fa. Geste « appliquer maintenant » d'un déplacement dans le `TreeGrid` et le `Tree`
+  (Q-021-34, arbitrée le 2026-12-11) : `MoveIntent.now` ; Ctrl+Entrée sur la
+  cible après Ctrl+X (au lieu de Ctrl+V), Ctrl+Entrée dans la liste de « Déplacer vers… » et
+  son action « Appliquer maintenant » ; un dépôt au pointeur jamais `now` ; la région d'état
+  dit « demandé, à appliquer maintenant » — verify : Vitest (`trees.test.ts` ou
+  `trees-mounted.test.ts` : intention `now` par les deux chemins du clavier, jamais par un
+  dépôt, aucune intention sur une cible refusée) ; scripts clavier
+  `web/v2/e2e/components/tree-grid.spec.ts` et `tree.spec.ts` (Ctrl+X, Ctrl+Entrée ;
+  « Déplacer vers… », Ctrl+Entrée ; au clavier seul) ; `k-web2-check --base main` (captures
+  ciblées) ; relectures `ui-reviewer` et `a11y-auditor`
+  - où : `web/v2/ui/src/components/TreeGrid/tree.ts` (`MoveIntent`, vers la ligne 49) ;
+    `internal/treeMove.ts` (`ask`, vers la ligne 89, et le Ctrl+V), `internal/treeStates.ts`
+    (`onMoveTo`, vers la ligne 161), `internal/MoveDialog.vue` ; `i18n.ts` et
+    `TreeGrid.catalogue.ts` de `web/v2/ui` ; design 020 « Contrat de déplacement » (vers la
+    ligne 1020) et ligne 21 de l'inventaire ; skill `kartenn-ui` (raccourcis, ligne
+    `TreeGrid`)
+- [ ] 24fb. `write.move` du SDK (Q-021-31, 33 ; arbitrée le 2026-12-11) :
+  contrôles dans l'ordre du design (activation de l'utilisateur, opération égale au
+  changement de parent nommé par `PARENTS`, `canMove`, `<type>.approval.self`, hôte
+  branché), `writeHost.onAsk` dans `@kartenn/sdk/host`, garde `expect` de la version lue,
+  `POST /v1/changesets?approval=self` sous une clé par geste, issue `MoveNow`, aucune
+  écriture du cache avant la réponse — verify : Vitest `web/v2/sdk/test/write-move.test.ts`
+  (chaque contrôle refuse sans dialogue ni requête ; annulé : rien envoyé ; 200 : listes
+  invalidées, aucun `setQueryData` ; 202 avec sa raison ; 412, 422, 403, réseau rendus avec
+  leurs règles ; une autre opération, ou une cible différente de l'opération :
+  `unoffered: operation` ; `expect` toujours devant l'opération) ; test du contrat public
+  (`index.ts` : `write.move` et `MoveNow` exportés, `writeHost` absent)
+  - où : `web/v2/sdk/src/index.ts` (`write`, vers la ligne 140), `src/host.ts`
+    (`draftHost`, `moveInActiveDraft` : forme à imiter), `src/draft.ts` (`moveInDraft`),
+    `src/data/write.ts` (`submit`, `submitted`, vers la ligne 182), `src/data/moves.ts`
+    (`canMove`, `writeRight`), `src/api/parents.ts` (`PARENTS`) ; shell
+    `views/edit/moves.ts` (`moved`, branche `now`, `versionOf`) ; tests voisins
+    `sdk/test/draft-move.test.ts`, `sdk/test/write.test.ts`
+- [ ] 24fc. Dialogue du motif du shell pour un déplacement demandé par un plugin (Q-021-32,
+  arbitrée le 2026-12-11) : branché par `writeHost.onAsk`, `Dialog` et
+  `CommitForm` au calque `#k-layers`, phrase « <nœud> sous <cible> » d'après les lectures du
+  shell, motif prérempli et requis, Entrée ou Ctrl+Entrée appliquent, Échap, la croix et
+  « Annuler » rendent l'annulation, focus rendu à l'élément d'origine, un seul à la fois —
+  verify : Vitest monté du dialogue (phrase lue par le shell et non tirée du plugin, motif
+  vide refusé, annulation, focus rendu) ; `k-web2-check --base main` ; relectures
+  `ui-reviewer` et `a11y-auditor`
+  - où : `web/v2/shell/src/frame/ShellFrame.vue` (`draftHost.onAdd`, vers la ligne 384 :
+    même branchement) ; `views/edit/QuickApply.vue` (motif prérempli, `edit.motiveQuick`) ;
+    `CommitForm`, `Dialog` de `web/v2/ui` ; catalogues `views/i18n/{fr,en}.json`
+  - dépend de : 24fb
+- [ ] 24fd. Ctrl+Entrée sur un dépôt dans l'arbre de l'hébergement (REQ-021-32 amendée,
+  arbitrée le 2026-12-11) : `onMove` d'une intention `now` par `write.move`,
+  « en attente » du geste à l'issue, issues dites dans la région d'état (appliqué avec ses
+  avertissements, proposé en revue avec sa raison et le lien du changeset, refus à sa place
+  avec le code, annulé sans rien dire) ; sans `machines.approval.self`, au brouillon par
+  `draft.move`, la permission dite — verify : la `verify` de la 24f (Vitest du geste :
+  une écriture par le shell, motif, « en attente » sans `setQueryData`, refus 422/403/412
+  avec code ; refusé par `canMove` : rien envoyé ; Entrée seule et dépôt au pointeur :
+  brouillon, comme aujourd'hui) ; parcours `moves` (« the host of a machine » : Ctrl+X puis
+  Ctrl+Entrée sur un hôte accepté, dialogue du shell, changeset appliqué, aucun brouillon,
+  machine relue sous son nouvel hôte ; dialogue refermé : rien envoyé), `accessibility.spec.ts
+  -g "every journey runs axe"` ; `k-web2-check --base main`
+  - où : `web/v2/plugins/machines/src/HostingTree.vue` (`onMove`, vers la ligne 437 ;
+    `states`, `said`, `warnings`) ; catalogues du plugin ; tests
+    `plugins/machines/test/hosting-pages.test.ts`, `clusters-view.test.ts` (forme) ;
+    parcours `web/v2/e2e/journeys/moves.spec.ts` (« the host of a machine », vers la ligne
+    586)
+  - dépend de : 24fa, 24fb, 24fc
 - [x] 24g. Plage remplacée au brouillon marquée « en brouillon » par la Topographie
   (REQ-021-17, clause « valeur modifiée par le brouillon » ; reste de la 24) : une plage
   dont le brouillon actif porte le remplacement (`close` de la plage, puis `create_range`

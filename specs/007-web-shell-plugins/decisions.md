@@ -159,6 +159,12 @@ Q-ouv-1 close (SDK et clients générés en MPL-2.0), Q-ouv-6 tranchée pour l'i
 - Amendement (021, 2026-10-23, utilisateur) : l'édition en place va au brouillon par
   défaut, appliqué en lot avec un seul motif ; Ctrl+Entrée applique une seule édition par
   la modification rapide, motif demandé (REQ-007-25 amendée, 021/X15).
+- Amendement proposé (021, tâche 24f, 2026-11-14, à valider par l'utilisateur) : un
+  déplacement dans un arbre rendu par un plugin peut être appliqué tout de suite ;
+  l'écriture passe alors par le shell pour le compte du plugin (`write.move` du SDK,
+  dialogue du motif du shell, `?approval=self`), jamais par un changeset que le plugin
+  écrirait lui-même (021 design, « Déplacement appliqué depuis un arbre de plugin » ;
+  Q-021-31 à 35).
 
 ## W11 — Mécanique de l'i18n
 - Décision : **vue-i18n dans le shell, exposé par le SDK**. Catalogues JSON par langue ;
