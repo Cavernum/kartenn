@@ -1442,13 +1442,32 @@ routeur complet, sauf mention « vrai TCP ».
     identifiants nus pour une propriété `ref`, aucun libellé n'y fuit ; l'échantillon
     d'une simulation ne masque pas une propriété sensible (antérieur à la 33g2, à
     arbitrer : l'auteur voit-il les effets hérités d'une valeur sensible ?).
-  - [ ] 33g3. Opérations rendues et inverse : `Ref` et `Operation` des opérations d'un
-    changeset lu (telles qu'écrites), `Unsupported` de l'inverse — verify :
-    `k-check -p kartenn-rest operations` (deux appelants, cible illisible et inconnue
-    à l'identique)
-    - où : `crates/kartenn-rest/src/operation.rs` (`RefDto`, `schema(as = Ref)`),
-      `cycle.rs` (`operations` ≈ 353, `Unsupported` ≈ 1068) ; test voisin
-      `rest/tests/it/changesets.rs`
+  - [ ] 33g3. Opérations rendues et inverse (découpée le 2026-12-11 : 33g3a, 33g3b) :
+    `Ref` et `Operation` des opérations d'un changeset lu (telles qu'écrites),
+    `Unsupported` de l'inverse
+    - [x] 33g3a. `Unsupported` de l'inverse : exemption motivée, sans changement de
+      contrat — verify : `k-check -p kartenn-rest the_undo_of_a_declaration
+      no_response_names`
+      - où : `crates/kartenn-rest/tests/it/contract.rs` (`UNSUMMARISED`),
+        `specs/006-api-rest/design.md` (« Garde du contrat »),
+        `crates/kartenn-store-pg/src/undo.rs` (≈ 413, 530, 607 : ce que porte la liste) ;
+        test voisin `rest/tests/it/cycle.rs` `an_undo_in_conflict_answers_409_with_the_list`
+      fait : `Unsupported` reste `{kind, id}` : la liste ne nomme jamais un objet du
+      référentiel (déclaration `property`, valeur de liste `enum_value`, liaison
+      `binding`, ou le changeset annulé sous le nom d'une opération sans inverse), rien
+      que `Summaries` sache lire ; `contract.rs` (`UNSUMMARISED` : l'exemption quitte
+      les renvois à la 33g pour les formes qui ne sont pas des objets du référentiel,
+      avec ce motif) ; design 006 « Garde du contrat ». Test : `rest/tests/it/cycle.rs`
+      `the_undo_of_a_declaration_lists_it_as_unsupported` (annulation simulée d'un
+      changeset qui déclare une propriété et crée un domaine : une opération inverse,
+      `unsupported` `[{kind: "property", id}]`).
+      choix : arbitrage de la session principale (2026-12-11, peu coûteux à défaire) ; le
+      test annule une déclaration accompagnée d'un domaine, l'inverse d'une déclaration
+      seule n'ayant aucune opération et étant refusé (400).
+      reste : l'annulation d'un changeset dont rien ne s'inverse répond 400 sans dire
+      `unsupported` (antérieur à la tâche, à arbitrer) ; `conflicts` du 409
+      `undo-conflict` nomme `{kind, id}` d'objets que l'appelant ne lit peut-être pas
+      (hors de la garde, corps d'un problème ; à verser à la 33g5).
   - [ ] 33g4. Placements et sections : `Placement` (simulation, objet et parents avant et
     après) et `SectionRowDto.object` (sections des modules, simulation et
     `?section=`) — verify : `k-check -p kartenn-rest placements diff_sections`

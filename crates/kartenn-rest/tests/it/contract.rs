@@ -458,11 +458,6 @@ const UNSUMMARISED: &[(&str, &str, &str)] = &[
         "the approvals of a changeset: task 33g",
     ),
     (
-        "Unsupported",
-        "{ref}",
-        "what the inverse of a changeset does not restore: task 33g",
-    ),
-    (
         "AttachmentItem",
         "entity",
         "the entity of an issuer attachment, read by the administration of the rights: \
@@ -489,6 +484,14 @@ const UNSUMMARISED: &[(&str, &str, &str)] = &[
         "GroupMember",
         "{ref}",
         "an identity or a group of an issuer, no object of the network",
+    ),
+    (
+        "Unsupported",
+        "{ref}",
+        "what the inverse of a changeset does not restore: a declaration, a value of a \
+         closed list, a binding of the rights, or the changeset itself under the name of \
+         an operation without inverse; no object of the referential, without summary \
+         (task 33g3a)",
     ),
     (
         "EventReady",

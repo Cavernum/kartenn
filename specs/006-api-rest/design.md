@@ -320,7 +320,14 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
   libellé) ; chaque relevé doit figurer dans `UNSUMMARISED` avec sa raison (ce qui n'est
   pas un objet du référentiel : version, identité, changeset, groupe des droits ; une
   donnée d'un flux ; ou le renvoi à la tâche qui le résumera : 33g, 42), et une
-  exemption qui ne sert plus fait échouer la garde. **Les corps d'un flux sont exemptés
+  exemption qui ne sert plus fait échouer la garde. **Ce que l'inverse d'un changeset ne
+  restaure pas** (`Unsupported`, `unsupported` d'une annulation ; tâche 006-33g3a) reste
+  `{kind, id}`, exempté : ce n'est jamais un objet du référentiel, mais une déclaration
+  de propriété (`property`), une valeur de liste fermée (`enum_value`), une liaison des
+  droits dont le groupe a disparu (`binding`), ou le changeset annulé lui-même sous le
+  nom d'une opération sans inverse (`create_service_account`, `add_service_secret`,
+  `revoke_service_secret`, `set_identity_state`, `rbac_migration`) ; aucun n'a de résumé
+  ni de lisibilité par objet. **Les corps d'un flux sont exemptés
   des résumés** (arbitrage du 2026-11-16, tâche 006-33f1, option B) : un flux lisible est
   servi tel quel à tout lecteur du flux (027/REQ-027-2, qui prime ici sur REQ-006-42) ;
   ses extrémités (sorte, identifiant, valeur ou adresses à la date), son service, son
