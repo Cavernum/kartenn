@@ -21,7 +21,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useInfiniteQuery } from "../data/query.ts";
-import { useNextPage, type ListWindow } from "../prefetch/nextPage.ts";
+import { rowOffset, useNextPage, type ListWindow } from "../prefetch/nextPage.ts";
 import NextPageAlert from "../problems/NextPageAlert.vue";
 import ProblemState from "../problems/ProblemState.vue";
 import { rowsOf, useKeyLabel } from "./data.ts";
@@ -49,8 +49,10 @@ const complete = computed(() => list.isSuccess.value && !list.hasNextPage.value)
 /** Whole once every page is read; while pages remain, those loaded so far. */
 const count = computed(() => {
   if (list.data.value === undefined) return undefined;
-  const n = new Intl.NumberFormat(locale.value).format(rows.value.length);
-  return complete.value ? n : t("views.list.loaded", { n }, rows.value.length);
+  // The rows of the pages the cache dropped count with those kept (task 021-22p).
+  const read = rowOffset(list.data.value) + rows.value.length;
+  const n = new Intl.NumberFormat(locale.value).format(read);
+  return complete.value ? n : t("views.list.loaded", { n }, read);
 });
 
 const columns = computed<GridColumn[]>(() => [
@@ -111,7 +113,8 @@ const gaps = (key: string) =>
       row-key="id"
       :loading="list.isPending.value"
       :loading-rows="8"
-      :row-count="complete ? rows.length : -1"
+      :row-count="complete ? rowOffset(list.data.value) + rows.length : -1"
+      :row-offset="rowOffset(list.data.value)"
       @window="onWindow"
     >
       <template #cell="{ row, column }">

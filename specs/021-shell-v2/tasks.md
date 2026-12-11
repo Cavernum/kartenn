@@ -9086,21 +9086,29 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     rend par `rowOffset(data)` ; `useFilteredList` (`views/list.ts`) donne `offset` et
     `count` (`offset + rows.length`), passés à la `DataGrid` (`:row-offset`,
     `:row-count="complete ? count : -1"`) par `ListView`, `ChangesetsView`,
-    `ProposalsView`, `AuditView` et `ImportsView`. Tests : `shell/test/prefetch.test.ts`
+    `ProposalsView`, `AuditView`, `ImportsView` et `PropertiesView`. Tests : `shell/test/prefetch.test.ts`
     (« places the first row kept in its whole list… ») ; parcours `records` « past ten
     pages… » étendu (`aria-rowindex` 1 001 gardé après la onzième page, `aria-rowcount`
     à `-1` tant qu'une page reste, puis le total plus un, la dernière ligne à cette place).
     Vérification : `k-web2-check --base main`, `k-web2-e2e records.spec.ts -g "past ten
     pages"` (Chromium et Firefox).
-  - choix : la place est tenue par objet de pages du cache (`WeakMap` sur l'`InfiniteData`),
-    non par vue : une liste quittée puis rouverte depuis le cache la retrouve, sans toucher
-    au SDK ; le compte visible (total près du titre, pied « n chargés ») lit `count` lui
-    aussi, pour ne pas contredire `aria-rowcount` passé dix pages ; `ProposalsView`, même
-    défaut par `useFilteredList`, corrigée avec les quatre vues de l'entrée.
-  - reste : `views/PropertiesView.vue` (`useInfiniteQuery` direct, sans `useFilteredList`)
-    passe encore `rows.length` et aucun `rowOffset` (y lire `rowOffset(list.data.value)`) ;
-    une liste dont la tête bouge pendant qu'aucune vue ne l'observe (pages relues hors
-    observation) retombe à 0 pour ces pages.
+  - choix : la place est tenue par curseur de tête (table du module, `places`), ni par
+    vue ni par objet de pages : un curseur porte les filtres et les dates de sa liste, et
+    une liste relue depuis sa tête le garde. Le trajet relevé par la revue est réel (liste
+    lue jusqu'à la onzième page, fiche ouverte, plus de 30 s, survol du lien de retour :
+    `queriesOf` rend la lecture de la vue, `prefetchInfiniteQuery` relit depuis la tête
+    gardée, nouvel objet de pages) : la place y survit, comme après le `fetchInfiniteQuery`
+    de la palette ou de `BindingDialog` sur la clé d'une vue (test « keeps the place of a
+    list read again while no view observes it »). Le compte visible (total près du titre,
+    pied « n chargés ») lit `count` lui aussi, pour ne pas contredire `aria-rowcount`
+    passé dix pages ; `ProposalsView` et `PropertiesView` (celle-ci par
+    `rowOffset(list.data.value)`), même défaut, corrigées avec les quatre vues de l'entrée.
+  - reste : une tête qui avance pendant qu'aucune vue n'observe la liste (une page lue à la
+    fin hors observation, que rien ne fait aujourd'hui) n'est pas suivie ; le total reste
+    celui des lignes lâchées telles qu'elles ont été lues, faux si une relecture aurait
+    changé le nombre de lignes d'une page lâchée ; `places` garde une entrée par tête
+    passée, pour la session ; `useFilteredList` (`offset`, `count`) sans test unitaire, la
+    justesse de leur lecture tenant au `flush: "sync"` de l'observateur de `useNextPage`.
 - [x] 22h. Shell initial à 302,2 Ko gzip (budget 300 Ko) : trouver les 2,2 Ko en trop
   (import statique devenu lourd, module à charger à la demande) — verify :
   `web/v2/shell/scripts/shell-size.ts` ≤ 300 Ko

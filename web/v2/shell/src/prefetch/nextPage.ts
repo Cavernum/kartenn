@@ -53,32 +53,36 @@ export function droppedRows(before: Pages, now: Pages): number {
   return at <= 0 ? 0 : loadedOf({ pages: before.pages.slice(0, at), pageParams: [] });
 }
 
-/** The rows before the first one kept, by the pages of a list as the cache holds them. */
-const offsets = new WeakMap<object, number>();
+/**
+ * The rows before a page, by its cursor: those of the pages the cache dropped before it.
+ * By cursor rather than by the pages read: a cursor carries the filters and the dates of
+ * its list, so it names one page of one list, and a list read again from its head keeps
+ * that cursor (`prefetchInfiniteQuery` on the intent of a link, `fetchInfiniteQuery`),
+ * even while no view observes it, its pages a new object of the cache. An entry per head
+ * a list had past `MAX_PAGES`, kept for the session.
+ */
+const places = new Map<unknown, number>();
 
 /**
  * Where the first row of `data` stands in its whole list: the rows of the pages the cache
- * dropped before it (`MAX_PAGES`), 0 for pages never followed by `followHead` (a list read
- * from its first page, or one whose head moved while nothing observed it). The grid counts
- * its rows from it (`rowOffset` of `DataGrid`, task 021-22p).
+ * dropped before it (`MAX_PAGES`), 0 for a list read from its first page or a head never
+ * followed by `followHead`. The grid counts its rows from it (`rowOffset` of `DataGrid`,
+ * task 021-22p).
  */
 export function rowOffset(data: Pages): number {
-  return (data && offsets.get(data)) ?? 0;
+  const head = data?.pageParams[0];
+  return head == null ? 0 : (places.get(head) ?? 0);
 }
 
 /**
- * Keeps the place of the head of `now`, the pages that follow `before`: the first page of a
- * list stands at 0; a head among the pages of `before` stands after the rows dropped before
- * it; the same head (a page read at the end, the list read again from its head) keeps its
- * place; a head unknown to `before` (another list of the cache, shown again) keeps the
- * place it was given when its pages were read.
+ * Keeps the place of the head of `now`, the pages that follow `before`: a head among the
+ * pages of `before` stands after the rows dropped before it. Nothing else moves a place:
+ * the first page of a list stands at 0, and the same head (a page read at the end, the
+ * list read again from its head, observed or not) keeps the place its cursor was given.
  */
 export function followHead(before: Pages, now: Pages): void {
-  if (!now) return;
-  const head = now.pageParams[0];
-  if (now.pageParams.length === 0 || head === null) offsets.set(now, 0);
-  else if (before?.pageParams.includes(head))
-    offsets.set(now, rowOffset(before) + droppedRows(before, now));
+  const dropped = droppedRows(before, now);
+  if (dropped > 0) places.set(now!.pageParams[0], rowOffset(before) + dropped);
 }
 
 /**

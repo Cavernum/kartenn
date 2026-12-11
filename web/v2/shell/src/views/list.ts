@@ -208,7 +208,9 @@ export function useFilteredList<T>(
   const rows = computed(() => rowsOf(list.data.value) as unknown as T[]);
   const view = ref<ListWindow>({ end: 0, size: 0 });
   useNextPage(list, view);
-  // After `useNextPage`, whose watcher of the pages places their head before this reads it.
+  // `rowOffset` reads a table that is not reactive: right because the watcher of the pages
+  // of `useNextPage` is synchronous (`flush: "sync"`), the head placed as the pages change,
+  // before anything reads this again.
   const offset = computed(() => rowOffset(list.data.value));
   const count = computed(() => offset.value + rows.value.length);
 
