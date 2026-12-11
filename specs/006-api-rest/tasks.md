@@ -1473,8 +1473,10 @@ routeur complet, sauf mention « vrai TCP ».
       références résumées (REQ-006-43, H24 ; découpée en 33g3b1 à 33g3b4). Spec
       validée par l'utilisateur le 2026-12-11 (formulaire de la session principale),
       propositions (a) de Q-H24-1 à Q-H24-6 retenues (design 006 « Opérations
-      rendues ») : 33g3b1 à 33g3b4 lançables, dans l'ordre de leurs dépendances ; seules
-      les créations d'un changeset appliqué (33g3b2) attendent Q-H24-7.
+      rendues ») : 33g3b1 à 33g3b4 lançables, dans l'ordre de leurs dépendances.
+      Q-H24-7 tranchée le 2026-12-12 par la session principale, sur délégation de
+      l'utilisateur (à confirmer) : option (a), toute création, appliquée ou non, jugée
+      sur l'emplacement qu'elle nomme ; l'option (b) est la tâche 44, après la v0.2.
       - arbitrage de l'utilisateur (2026-12-11, rapporté par la session principale) :
         option C. Écartées : A, exempter les opérations comme les corps d'un flux (aucun
         coût de contrat, genres et clés écrites restent lus de tout titulaire de
@@ -1498,20 +1500,22 @@ routeur complet, sauf mention « vrai TCP ».
           `operations_of` ≈ 3209) ; un objet créé ne se retrouve que par sa colonne
           `changeset_id`, sans rang (`src/undo.rs` `touched_sql`). Cette tâche rend donc
           pour une création son placement nommé et son `local`, jamais un identifiant
-          créé ; ce qu'en fait la lisibilité d'un changeset appliqué est Q-H24-7
-          (33g3b2).
+          créé ; la lisibilité d'une création, appliquée ou non, se juge sur ce
+          placement (Q-H24-7, option (a), 33g3b2).
       - [ ] 33g3b2. Lisibilité d'une opération : objets existants (aux dates lues, puis
-        là où ils vivaient), créations d'un changeset non appliqué jugées sur leur
-        placement, opérations des droits sous `core.rbac.read` — verify :
+        là où ils vivaient), créations jugées sur leur placement, que le changeset soit
+        appliqué ou non, opérations des droits sous `core.rbac.read` — verify :
         `k-check -p kartenn-rest rendered` (appelants à portée d'un domaine : création
-        en attente lisible dans le sien, masquée dans l'autre ; objet fermé depuis)
+        en attente lisible dans le sien, masquée dans l'autre, de même une création
+        appliquée ; objet fermé depuis)
         - où : `rest/src/rendered.rs`, `summary.rs` (`Summaries::read`, `or_closed`,
           `readable_placed`), `rest/src/rights.rs` (≈ 79, `core.rbac.read`),
           l'autorisateur (`kartenn-service/src/authz.rs`, `PgAuthorizer::visibility`) ;
           Q-H24-2, 3, 5 (tranchées) ; la documentation des rôles livrés, à situer, dit
           qu'un approbateur a besoin de la lecture des objets qu'il valide (Q-H24-3)
-        - dépend de : 33g3b1 ; Q-H24-7 pour les créations d'un changeset appliqué (à
-          arbitrer : sans réponse, s'arrêter sur ce cas, ne pas le trancher)
+        - dépend de : 33g3b1 ; Q-H24-7 (tranchée le 2026-12-12, option (a) : une
+          création appliquée se juge comme une création en attente, sur l'emplacement
+          qu'elle nomme ; un objet déplacé depuis reste lu à son emplacement d'alors)
       - [ ] 33g3b3. Rendu et contrat : `operations` d'un changeset lu et de l'inverse
         simulé rendues (résumés, `{"masked": true}`), composants `RenderedOperation`,
         `RenderedRef`, `MaskedOperation` dérivés du schéma des requêtes, exemptions
@@ -2087,3 +2091,16 @@ routeur complet, sauf mention « vrai TCP ».
     écrire dans la garde ; `declared_refs` (`properties.rs` 593) lit toutes les
     déclarations à chaque page ; `summaryText` (`web/v2/shell/src/changesets/model.ts`
     183) prend une valeur JSON `{id}` ordinaire pour un résumé
+- [ ] 44. (après la v0.2, schéma ; Q-H24-7, option (b), inscrite le 2026-12-12)
+  Journaliser l'identifiant créé par chaque opération d'un changeset appliqué : la
+  création d'un objet se juge alors sur l'objet tel qu'il est (déplacé depuis compris),
+  non sur l'emplacement que l'opération nommait (REQ-006-43, famille 2 du design
+  « Opérations rendues »). Spec d'abord : la forme journalisée (rang de l'opération →
+  identifiant créé, `local` compris), la migration, l'écriture du pipeline, la lecture,
+  et ce que deviennent les changesets appliqués avant elle (ils restent jugés sur
+  l'emplacement nommé) — verify : à écrire avec la spec
+  - où : `kartenn-store-pg/migrations/0003_changesets.sql` (`changeset_operation`),
+    `kartenn-store-pg/src/write.rs` (≈ 1000), `operations_of` (≈ 3209),
+    `src/undo.rs` (`touched_sql`) ; `rest/src/rendered.rs` ; design 006 « Opérations
+    rendues », Q-H24-7
+  - dépend de : 33g3b ; publication de la v0.2

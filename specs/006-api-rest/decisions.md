@@ -606,9 +606,12 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   (la documentation des rôles livrés dit qu'un approbateur a besoin de la lecture) ; un
   objet cité illisible réduit à `{id}`, l'opération en clair ; une création non
   appliquée jugée sur l'emplacement qu'elle nomme ; les brouillons tels qu'écrits.
-- Reste ouvert, Q-H24-7 : le journal ne garde pas l'identifiant créé par chaque `local`
-  d'un changeset appliqué ; juger toute création sur l'emplacement nommé (proposé, sans
-  migration) ou journaliser la correspondance.
+- Q-H24-7 (2026-12-12, tranchée par la session principale sur délégation de
+  l'utilisateur, à confirmer) : le journal ne garde pas l'identifiant créé par chaque
+  `local` d'un changeset appliqué ; toute création, appliquée ou non, est jugée sur
+  l'emplacement qu'elle nomme (sans migration). Limite : la création d'un objet déplacé
+  depuis reste lue à son emplacement d'alors. Écarté pour l'instant : journaliser la
+  correspondance (schéma), inscrit après la v0.2 (tâche 006-44).
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,
