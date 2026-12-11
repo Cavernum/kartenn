@@ -30,6 +30,10 @@ mod operation;
 pub mod problem;
 pub mod properties;
 pub mod quota;
+// Read by the readability and the rendering of the operations of a changeset (tasks
+// 006-33g3b2 and 006-33g3b3).
+#[cfg_attr(not(test), allow(dead_code))]
+mod rendered;
 pub mod request_id;
 pub mod resources;
 pub mod rights;

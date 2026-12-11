@@ -1484,7 +1484,7 @@ routeur complet, sauf mention « vrai TCP ».
         distinct, aller-retour rompu, `ChangesetView` et les deux SDK touchés, sans
         fermer la fuite).
       - dépend de : 33g2 (`Summaries::or_closed`)
-      - [ ] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
+      - [x] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
         objets visés et de placement, les objets cités, la chaîne des `local` — verify :
         `k-check -p kartenn-rest rendered` (table : une opération de chaque variante
         d'`Operation`, aucune sans famille ; chaînes de `local`)
@@ -1502,6 +1502,42 @@ routeur complet, sauf mention « vrai TCP ».
           pour une création son placement nommé et son `local`, jamais un identifiant
           créé ; la lisibilité d'une création, appliquée ou non, se juge sur ce
           placement (Q-H24-7, option (a), 33g3b2).
+        fait : `rest/src/rendered.rs` (déclaré privé dans `lib.rs`, lu par personne
+        avant la 33g3b2) : `touched(operation, types)` rend `Touched` (`family`,
+        `defines`, `creates`, `target`, `placement`, `cited`, `values`) par un `match`
+        sans joker sur `Operation` (une variante ajoutée ne compile pas sans famille),
+        `within` suivant l'opération portée ; `Family` : `Existing` (1), `Creation`
+        (2), `Property` (5), `Rights` (6), `Unknown` (opération d'un module absent du
+        build : masquée pour tous) ; les familles 3 et 4 sont des références, non des
+        opérations : `chains(&[Touched])` rend par rang les rangs des opérations qui
+        créent les `local` de la cible et du placement, suivis jusqu'au bout
+        (`through`), et `dangling` pour un `local` que rien ne crée ; `cited` porte
+        les objets cités (portée d'une liaison ou d'une obligation, `domains` et
+        `scopes` d'une politique, `entity` d'un rattachement, valeur donnée par
+        `local`), `values` les textes d'une affectation qui se lisent comme un
+        identifiant (cités si la propriété est de type `ref`, ce que dit sa seule
+        déclaration : 33g3b3). `types` est `ModuleRegistry::operation_type`. Tests de
+        `rendered.rs` (six, `rendered_*`) : la table des échantillons de
+        `operation.rs` (`samples` et `name` ouverts au crate) plus `add_obligation`
+        et `remove_obligation` qu'ils omettent, 43 variantes ; création, objet
+        existant, objets cités, opération de module, chaînes.
+        choix : `close`, `expect`, `restore`, `bind_external` et les affectations
+        d'une sorte `property` ou `enum_value` sont de la famille 5, sans cible ; le
+        `local` d'une `property` n'est pas suivi (une déclaration se lit sans droit) ;
+        la portée d'une obligation (`domain`, `entity`) est citée, comme celle d'une
+        liaison ; une opération de module (VLAN du cœur compris) est lue par sa
+        forme : son membre `id` est la cible, toute autre référence
+        (`{"id": <uuid>}` ou `{"local": n}` seul dans son objet, à toute profondeur)
+        un placement, création si son type `defines` un objet ; premier créateur
+        retenu pour un `local` défini deux fois (refusé à la soumission).
+        reste : pour une opération d'un module hors du cœur, rien ne distingue un
+        objet cité d'un placement (les extrémités d'un flux, l'adresse d'une
+        interface) : tous masquent, plus strict que Q-H24-4 (a), et la 33g3b2 ne sait
+        pas lequel porte le `<type>.read` d'une création de module (à arbitrer : les
+        modules déclarent leurs membres, ou la règle stricte est écrite dans le
+        design) ; un identifiant nu du corps d'une opération de module
+        (`responsibles`, `data_nature` d'un flux) n'est pas vu, à vérifier qu'aucun ne
+        nomme un objet du référentiel.
       - [ ] 33g3b2. Lisibilité d'une opération : objets existants (aux dates lues, puis
         là où ils vivaient), créations jugées sur leur placement, que le changeset soit
         appliqué ou non, opérations des droits sous `core.rbac.read` — verify :
