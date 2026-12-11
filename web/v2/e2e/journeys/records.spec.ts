@@ -390,6 +390,16 @@ test("past ten pages: each page read is shown, none read ahead of the view, the 
   await page.waitForTimeout(1_000);
   expect(pages).toHaveLength(11);
   expect(await lastInView()).toEqual(before);
+  // Its place in the whole list, the header the first row: the rows of the page dropped
+  // still count before it (1 001 after ten pages of 100; task 021-22p), and the count
+  // stays unknown while a page is to come.
+  const rowsOf = (read: typeof pages) => read.reduce((count, one) => count + one.ids.length, 0);
+  const rowOf = (key: string) => grid.locator(`[role='row']:has([data-row="${key}"])`).first();
+  await expect(rowOf(before.key)).toHaveAttribute(
+    "aria-rowindex",
+    String(rowsOf(pages.slice(0, 10)) + 1),
+  );
+  await expect(grid).toHaveAttribute("aria-rowcount", "-1");
   // On to the end of the list: each page read shown, the last one without a next.
   await expect(async () => {
     await toEnd(grid);
@@ -397,6 +407,13 @@ test("past ten pages: each page read is shown, none read ahead of the view, the 
   }).toPass({ timeout: 30_000 });
   await toEnd(grid);
   await expect(grid.locator(`[data-row="${pages.at(-1)!.ids.at(-1)}"]`).first()).toBeVisible();
+  // Every page read: the count is the whole list, the pages dropped with it, and the last
+  // row is the last of it.
+  await expect(grid).toHaveAttribute("aria-rowcount", String(rowsOf(pages) + 1));
+  await expect(rowOf(pages.at(-1)!.ids.at(-1)!)).toHaveAttribute(
+    "aria-rowindex",
+    String(rowsOf(pages) + 1),
+  );
   const shown = await page.evaluate(() => [
     ...(window as unknown as { __rows: Set<string> }).__rows,
   ]);

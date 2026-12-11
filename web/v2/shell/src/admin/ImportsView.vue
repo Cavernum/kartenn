@@ -27,7 +27,7 @@ const { t, locale } = useI18n();
 const router = useRouter();
 
 const title = computed(() => t("nav.imports"));
-const { list, rows, failed, nextFailed, refreshFailed, complete, onWindow } =
+const { list, rows, offset, count, failed, nextFailed, refreshFailed, complete, onWindow } =
   useFilteredList<ImportItem>(() => "/v1/imports", { dated: false });
 
 const number = computed(() => new Intl.NumberFormat(locale.value));
@@ -61,7 +61,7 @@ function onSelected(keys: string[]): void {
   if (id) open(id);
 }
 const onActivate = (cell: CellRef) => open(cell.row);
-const total = computed(() => (complete.value ? number.value.format(rows.value.length) : undefined));
+const total = computed(() => (complete.value ? number.value.format(count.value) : undefined));
 </script>
 
 <template>
@@ -98,7 +98,8 @@ const total = computed(() => (complete.value ? number.value.format(rows.value.le
       :selected="props.selected ? [props.selected] : []"
       :loading="list.isPending.value"
       :loading-rows="6"
-      :row-count="complete ? rows.length : -1"
+      :row-count="complete ? count : -1"
+      :row-offset="offset"
       @update:selected="onSelected"
       @activate="onActivate"
       @window="onWindow"

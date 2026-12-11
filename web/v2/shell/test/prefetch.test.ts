@@ -8,7 +8,14 @@ import { createMemoryHistory, createRouter, type Router, type RouteRecordRaw } f
 import { useInfiniteQuery } from "../src/data/query.ts";
 import { installPrefetch, queriesOf } from "../src/prefetch/intent.ts";
 import KLink from "../src/prefetch/KLink.vue";
-import { droppedRows, nearEnd, useNextPage, type PagedList } from "../src/prefetch/nextPage.ts";
+import {
+  droppedRows,
+  followHead,
+  nearEnd,
+  rowOffset,
+  useNextPage,
+  type PagedList,
+} from "../src/prefetch/nextPage.ts";
 import { childrenIntent } from "../src/prefetch/tree.ts";
 
 // Prefetch on intent, the shell's part (REQ-021-22; design « Préchargement »): the reads
@@ -449,6 +456,48 @@ describe("next page of a list", () => {
     // A head never read before (the list read anew elsewhere), or nothing before.
     expect(droppedRows(before, pages(["x9", "c3"]))).toBe(0);
     expect(droppedRows(undefined, pages(["c2"]))).toBe(0);
+  });
+
+  it("places the first row kept in its whole list, from the pages of the cache", () => {
+    const pages = (params: (string | null)[], rows = 100) => ({
+      pages: params.map(() => ({
+        data: { items: Array.from({ length: rows }), links: {} },
+        etag: null,
+      })),
+      pageParams: params,
+    });
+    /** `now` after `before`, and where its first row stands. */
+    const next = (before: ReturnType<typeof pages> | undefined, now: ReturnType<typeof pages>) => {
+      followHead(before, now);
+      return rowOffset(now);
+    };
+    // Nothing read, pages never followed, the first pages of a list: its first row.
+    expect(rowOffset(undefined)).toBe(0);
+    expect(rowOffset(pages(["c2"]))).toBe(0);
+    const first = pages([null, "c2", "c3"]);
+    expect(next(undefined, first)).toBe(0);
+    // A page read at the end, none dropped.
+    const grown = pages([null, "c2", "c3", "c4"]);
+    expect(next(first, grown)).toBe(0);
+    // The first page dropped, then two at once (of 100 and 40 rows): the drops add up.
+    const second = pages(["c2", "c3", "c4", "c5"]);
+    expect(next(grown, second)).toBe(100);
+    const uneven = { ...pages(["c2", "c3", "c4", "c5"], 40), pageParams: second.pageParams };
+    uneven.pages[0] = second.pages[0]!;
+    followHead(grown, uneven);
+    const fourth = pages(["c4", "c5", "c6"]);
+    expect(next(uneven, fourth)).toBe(240);
+    // Read again from its head, each next page under a new cursor: the same place.
+    const again = pages(["c4", "d5", "d6"]);
+    expect(next(fourth, again)).toBe(240);
+    // Another list shown meanwhile, then these pages again from the cache: their place.
+    const other = pages([null, "o2"]);
+    expect(next(again, other)).toBe(0);
+    expect(next(other, again)).toBe(240);
+    // The list started again from its first page (a refused cursor, other filters).
+    expect(next(again, pages([null]))).toBe(0);
+    // A head the pages before never held, never followed: counted from the rows kept.
+    expect(next(again, pages(["x9", "x10"]))).toBe(0);
   });
 
   it("follows the link to the next page of a list of the cache", async () => {

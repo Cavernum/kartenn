@@ -20,8 +20,18 @@ const router = useRouter();
 const words = useChangesetWords();
 
 const title = computed(() => t("nav.proposals"));
-const { list, rows, failed, nextFailed, refreshFailed, complete, restarted, onWindow } =
-  useFilteredList<ProposalItem>(() => "/v1/proposals");
+const {
+  list,
+  rows,
+  offset,
+  count,
+  failed,
+  nextFailed,
+  refreshFailed,
+  complete,
+  restarted,
+  onWindow,
+} = useFilteredList<ProposalItem>(() => "/v1/proposals");
 
 const columns = computed<GridColumn[]>(() => [
   { id: "motive", label: t("changesets.field.motive"), width: "fill", wrap: true },
@@ -39,12 +49,12 @@ function onActivate(cell: CellRef): void {
 const required = (row: ProposalItem) => [...new Set(row.required.map((r) => r.permission))];
 
 const number = computed(() => new Intl.NumberFormat(locale.value));
-const total = computed(() => (complete.value ? number.value.format(rows.value.length) : undefined));
+const total = computed(() => (complete.value ? number.value.format(count.value) : undefined));
 const countText = computed(() =>
   t(
     complete.value ? "views.list.count" : "views.list.loaded",
-    { n: number.value.format(rows.value.length) },
-    rows.value.length,
+    { n: number.value.format(count.value) },
+    count.value,
   ),
 );
 </script>
@@ -81,7 +91,8 @@ const countText = computed(() =>
       row-key="id"
       :loading="list.isPending.value"
       :loading-rows="6"
-      :row-count="complete ? rows.length : -1"
+      :row-count="complete ? count : -1"
+      :row-offset="offset"
       @activate="onActivate"
       @window="onWindow"
     >
