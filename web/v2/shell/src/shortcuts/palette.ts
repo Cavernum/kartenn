@@ -1,5 +1,6 @@
 import type { Command } from "@kartenn/sdk";
 import type { IconName, PaletteGroup, PaletteItem, Shortcut } from "@kartenn/ui";
+import type { Writes } from "../time/index.ts";
 import type { FoundObject } from "./recent.ts";
 
 // The entries of the palette Ctrl+K (REQ-021-3; maquette E8): with a text, the objects found
@@ -31,20 +32,42 @@ export interface PaletteContent {
   typeLabel: (type: string) => string;
 }
 
-/** The commands of the plugins (SDK `commands.register`) the user may run: none out of rights. */
+/** The gate of writes as the palette passes a plugin's command through it. */
+export interface CommandGate {
+  /** The gate now (`useWrites`). */
+  writes: Writes;
+  /** The sentence of its refusal (`refusalWords`). */
+  words: (writes: Writes) => string | null;
+  /** Says why a command did not run (a notification of the frame). */
+  say: (words: string) => void;
+}
+
+/**
+ * The commands of the plugins (SDK `commands.register`) the user may run: none out of
+ * rights. One that writes (`writes`) goes through the gate of writes (REQ-021-29, Q-021-36,
+ * task 021-21g), as the shell's « Créer » and « Modifier » (`offered`): under `as_of` it is
+ * left out; in a frame under 1024 px its entry stays and its run says why (`gate.say`),
+ * the command itself not called. Without `gate`, the rights alone.
+ */
 export function pluginEntries(
   commands: readonly Command[],
   has: (permission: string) => boolean,
+  gate?: CommandGate,
 ): PaletteEntry[] {
+  const refused = gate?.writes.refused ?? null;
   return commands
     .filter((command) => !command.permission || has(command.permission))
-    .map((command) => ({
-      id: `plugin:${command.id}`,
-      label: command.label(),
-      icon: "command",
-      ...(command.keywords ? { keywords: command.keywords } : {}),
-      run: () => void command.run(),
-    }));
+    .filter((command) => !(command.writes && refused === "past"))
+    .map((command) => {
+      const why = command.writes && gate && refused !== null ? gate.words(gate.writes) : null;
+      return {
+        id: `plugin:${command.id}`,
+        label: command.label(),
+        icon: "command",
+        ...(command.keywords ? { keywords: command.keywords } : {}),
+        run: why !== null ? () => gate!.say(why) : () => void command.run(),
+      };
+    });
 }
 
 /** The id of an object's entry: its type and identifier. */

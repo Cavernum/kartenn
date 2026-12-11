@@ -21,7 +21,8 @@
     "adding": "Ajout au brouillon…",
     "needs": "Il faut la permission",
     "required": "Champ requis.",
-    "dated": "Le brouillon ne reçoit d'opération qu'au présent."
+    "dated": "Le brouillon ne reçoit d'opération qu'au présent.",
+    "narrow": "Modification à partir de 1024 px de large : élargissez la fenêtre pour modifier."
   },
   "machines": {
     "title": "Machines",

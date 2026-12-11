@@ -36,10 +36,54 @@ export interface User {
 
 export type Locale = "fr" | "en";
 
+/**
+ * The width class of the frame (spec 020, « Adaptation à la largeur »): `compact` under
+ * 600 px, `narrow` from 600, `standard` from 1024, `wide` from 1280. Read by the frame
+ * alone; `wide` without one (a test, a mock-up).
+ */
+export type WidthClass = "compact" | "narrow" | "standard" | "wide";
+
 export interface Context {
   user: User;
   time: TimeContext;
+  /** The width class of the frame, beside the period (REQ-021-29, Q-021-36). */
+  width: WidthClass;
   locale: Locale;
+}
+
+/**
+ * Why nothing at all may be written: the view read as known at a past time (`as_of`), or a
+ * frame narrower than 1024 px (`narrow`, REQ-021-29, Q-021-12).
+ */
+export type WriteRefusal = "past" | "narrow";
+
+/**
+ * What may be written: at once (in place, applied), to the draft; and when neither, why
+ * (`null` when the draft is open: under `valid_at` alone, it is the only way).
+ */
+export interface WriteGate {
+  quickEdit: boolean;
+  draft: boolean;
+  refused: WriteRefusal | null;
+}
+
+/** The width classes under 1024 px, which read but do not write (Q-021-12). */
+const READING_ONLY: ReadonlySet<WidthClass> = new Set(["compact", "narrow"]);
+
+/**
+ * The gate of writes, the shell's and the plugins' (REQ-021-5, 007/W9; REQ-021-29,
+ * Q-021-12, Q-021-36): nothing under `as_of`, the draft included; nothing under 1024 px
+ * either (`width`), said after the past (widening the window would not open a date gone);
+ * a `valid_at` off the present leaves the draft only. Without `width`, the period alone.
+ * A plugin reads it of `context.get()` before it offers a write, and again when it sends
+ * it.
+ */
+export function writeGate(at: { time: TimeContext; width?: WidthClass | undefined }): WriteGate {
+  if (at.time.asOf !== null) return { quickEdit: false, draft: false, refused: "past" };
+  if (at.width !== undefined && READING_ONLY.has(at.width)) {
+    return { quickEdit: false, draft: false, refused: "narrow" };
+  }
+  return { quickEdit: at.time.present, draft: true, refused: null };
 }
 
 const ANONYMOUS: User = Object.freeze({
@@ -52,6 +96,7 @@ const ANONYMOUS: User = Object.freeze({
 let current: Readonly<Context> = Object.freeze({
   user: ANONYMOUS,
   time: Object.freeze({ validAt: null, asOf: null, present: true }),
+  width: "wide",
   locale: "en",
 });
 
@@ -73,6 +118,8 @@ export const context = {
 export interface ContextUpdate {
   user?: User;
   time?: { validAt: string | null; asOf: string | null };
+  /** The width class of the frame, at each threshold crossed. */
+  width?: WidthClass;
   locale?: Locale;
 }
 
@@ -88,12 +135,16 @@ export function setContext(update: ContextUpdate): void {
   current = Object.freeze({
     user: update.user ? Object.freeze({ ...update.user }) : current.user,
     time,
+    width: update.width ?? current.width,
     locale: update.locale ?? current.locale,
   });
   for (const listener of [...listeners]) listener(current);
 }
 
-/** Back to the context of a signed-out user (logout, tests). */
+/**
+ * Back to the context of a signed-out user (logout, tests). The width stays: the window
+ * did not change.
+ */
 export function resetContext(): void {
   setContext({ user: ANONYMOUS, time: { validAt: null, asOf: null }, locale: "en" });
 }

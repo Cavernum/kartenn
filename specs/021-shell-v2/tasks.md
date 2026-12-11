@@ -9139,7 +9139,7 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     revenir, vu du seul budget global) ; `shell` (vers la ligne 132) ne retient que la
     dernière instance créée, sans effet dans l'application.
 
-- [ ] 21. Accessibilité étendue : parcours clavier complet (palette, barre repliée,
+- [x] 21. Accessibilité étendue : parcours clavier complet (palette, barre repliée,
   panneau du brouillon, édition en place), reflow 320 px des écrans de consultation,
   message d'édition sous 1024 px — REQ-021-29 — verify : `k-web-e2e` ; revue
   `a11y-auditor` avec lecteur d'écran en mode navigation
@@ -9149,6 +9149,9 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     violation axe et un script en ligne font chacun échouer un parcours) prouvées par un
     test des fixtures de `web/v2/e2e/`
   - découpée le 2026-11-03 en 21a et 21b
+  - close le 2026-12-11 avec la 21g, sa dernière sous-tâche ouverte (21a à 21h cochées) ;
+    ce que chacune laisse reste noté à sa ligne `reste`, dont les annonces à écouter au
+    lecteur d'écran
 - [x] 21a. Accessibilité, portage et gardes : le parcours `accessibility` de l'ancien shell
   porté sous `web/v2/e2e/journeys/` (« every journey runs axe », « every screen of the shell
   passes axe » avec les listes `/ranges`, `/entities`, `/sites`, « the tree, a table, an
@@ -9551,7 +9554,7 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     n'est prouvée que par un `dispatchEvent("submit")` en Vitest, pas dans un navigateur ;
     l'annonce de l'alerte réinsérée et du statut de la fiche après la fermeture du menu, à
     écouter au lecteur d'écran
-- [ ] 21g. Édition réservée aux largeurs ≥ 1024 px, plugins : la largeur du cadre transmise
+- [x] 21g. Édition réservée aux largeurs ≥ 1024 px, plugins : la largeur du cadre transmise
   aux plugins avec la période (le contexte du SDK, `setContext` de `time/index.ts`, vers la
   ligne 90, ne porte que `time`), et leurs écritures et leurs commandes de palette
   (`commands.register`, `pluginEntries` de `shortcuts/palette.ts`) passant par la porte de
@@ -9574,6 +9577,39 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     publiée ; plugins exemptés de REQ-021-29. L'arbitrage de la 24f reste ouvert et ne
     retient pas cette tâche.
   - dépend de : 21c
+  - fait le 2026-12-11 — contrat écrit d'abord (design « Contexte et porte d'écriture »,
+    Q-021-36 de `decisions.md`), SDK gardé en 1.0.0. SDK (`sdk/src/context.ts`) :
+    `Context.width` (`WidthClass`, `wide` sans cadre), `ContextUpdate.width`, `writeGate`
+    (la règle de la porte, que `writesOf` du shell appelle désormais : une seule règle),
+    `WriteGate`, `WriteRefusal` ; `Command.writes` (`sdk/src/commands.ts`). Shell :
+    `frame/width.ts` pousse chaque classe lue au contexte (`setContext({ width })`, à
+    l'instant) ; `pluginEntries` (`shortcuts/palette.ts`, `CommandGate`) passe une commande
+    `writes` par la porte — sous `narrow` l'entrée reste et dit le motif par une
+    notification du cadre sans appeler `run`, sous `past` elle n'est pas offerte —,
+    branchée dans `ShellFrame.vue`. Plugin `machines` : `useNarrow` (`host.ts`,
+    `form.narrow` aux deux catalogues) ; l'arbre d'hébergement refuse « Déplacer vers… »
+    et chaque cible (`check`, après les refus de `canMove`) avec le motif ; « Créer » de
+    la liste, « Ajouter au brouillon » (`DraftForm`, `AttachAction`) et « Déplacer au
+    brouillon » (`HostSection`) refusés avec le motif (bouton `reason`, porte relue à
+    l'envoi, saisie gardée). Tests : `sdk/test/plugins.test.ts` (largeur au contexte,
+    `writeGate`), `shell/test/writes.test.ts` (la largeur publiée au plugin à chaque
+    redimensionnement), `shell/test/shortcuts.test.ts` (`pluginEntries` : commande
+    d'écriture refusée, motif dit), `plugins/machines/test/hosting-pages.test.ts`,
+    parcours `accessibility` à 768 px (arbre d'hébergement : bouton, Ctrl+X puis Ctrl+V
+    refusés avec le motif, rien d'envoyé)
+  - choix : la porte est une fonction publique du SDK (`writeGate`) plutôt qu'une règle
+    recopiée par plugin ; le SDK ne refuse pas lui-même `draft.add` ni `draft.move` (comme
+    pour la période, W9 : la porte se lit dans l'interface) ; `resetContext` garde la
+    largeur ; le refus d'une commande de palette se dit par une notification (`info`) du
+    cadre, un plugin n'ayant pas le statut d'une vue du shell ; rien de choisi dans
+    l'arbre, « Déplacer vers… » dit la largeur avant « choisissez d'abord »
+  - reste : une entrée d'un plugin au menu « Actions » de la fiche ouvre encore son
+    dialogue sous 1024 px (son envoi y est refusé avec le motif, `AttachAction`) ; Entrée
+    dans un champ d'un formulaire dont le bouton d'envoi est refusé (`forbidden` comme
+    `reason`) ne soumet ni ne dit rien, le `Button` refusé annulant la soumission
+    implicite (constat de la relecture `a11y-auditor`, déjà vrai du droit manquant) : le
+    motif se lit sur le bouton ; l'annonce au lecteur d'écran du motif quand la fenêtre
+    rétrécit formulaire ouvert, à écouter
 - [x] 21h. Même rang partout : la raison durable (droit manquant, objet livré, portée plus
   large, auteur d'un changeset) avant la porte d'écriture (`past`, `narrow`) dans les vues
   et les changesets aussi, comme l'administration (21e, arbitrage de la session

@@ -194,7 +194,13 @@ les deux premiers : la palette garde la commande que la porte seule retient ; re
 d'agir, le refus est celui que l'action dessine (son droit à elle). Un dialogue ou un
 formulaire ouvert quand la fenêtre passe sous 1024 px reste ouvert, sa saisie gardée : sa
 confirmation est refusée avec le motif (bouton `reason`, et le refus redit si elle part
-quand même, par Entrée) ; élargie, elle repart.
+quand même, par Entrée) ; élargie, elle repart. Un plugin suit la même porte : la largeur du
+cadre lui vient du contexte du SDK (`context.width`, à côté de `context.time`), il lit
+`writeGate(context.get())` — la règle même de `writesOf` — avant d'offrir une écriture et au
+moment de l'envoyer (`useNarrow` de `plugins/machines/src/host.ts` : bouton `reason`, refus
+redit à la soumission, cible d'un déplacement refusée), jamais la fenêtre ; une commande de
+palette qui écrit se déclare `writes: true` (`commands.register`), la palette la garde sous
+1024 px et dit le motif au lieu de la lancer (021, design « Contexte et porte d'écriture »).
 
 ## 6. Pièges de Reka UI (prototype, `docs/spikes/005-framework-web.md`)
 

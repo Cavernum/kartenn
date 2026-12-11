@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { context, writeGate } from "@kartenn/sdk";
+import { setContext } from "@kartenn/sdk/host";
 import { WIDTH_CLASSES, type WidthClass } from "@kartenn/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h, nextTick, type App, type ComputedRef } from "vue";
@@ -176,6 +178,31 @@ describe("the width of the frame", () => {
     expect(view.listening()).toBe(0);
     view.resize(1440);
     expect(frameWidth.value).toBe("compact");
+  });
+
+  it("publishes the class to the plugins, beside the period, at each resize (task 021-21g)", () => {
+    const seen: string[] = [];
+    const stopListening = context.subscribe((c) => seen.push(c.width));
+    const view = fakeWindow(1440);
+    const stop = followWindow();
+    expect(context.get().width).toBe("wide");
+    view.resize(768);
+    expect(context.get().width).toBe("narrow");
+    // What a plugin reads of its context: the shell's gate, closed by the width.
+    expect(writeGate(context.get())).toEqual(writesOf(timeOf({}), "narrow"));
+    // A navigation pushes the period, the width as it was.
+    setContext({ time: { validAt: VALID_AT, asOf: null } });
+    expect(context.get().width).toBe("narrow");
+    expect(context.get().time.validAt).toBe(VALID_AT);
+    view.resize(390);
+    view.resize(1100);
+    expect(context.get().width).toBe("standard");
+    expect(writeGate(context.get()).draft).toBe(true);
+    stop();
+    stopListening();
+    setContext({ time: { validAt: null, asOf: null } });
+    // Once per class crossed, and once for the period.
+    expect(seen).toEqual(["narrow", "narrow", "compact", "standard"]);
   });
 
   let app: App | undefined;

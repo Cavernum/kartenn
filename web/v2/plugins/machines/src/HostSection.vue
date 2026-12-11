@@ -35,7 +35,7 @@ import {
 } from "@kartenn/ui";
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useList, type List } from "./data.ts";
-import { useHosted, usePresent, useTexts } from "./host.ts";
+import { useHosted, useNarrow, usePresent, useTexts } from "./host.ts";
 import { linesOf, type AlertLine } from "./problems.ts";
 import type { Cluster, Machine, MachineCard } from "./reads.ts";
 import RetryAlert from "./RetryAlert.vue";
@@ -52,6 +52,7 @@ const CLUSTER = "machines.cluster";
 const t = useTexts();
 const { context } = useHosted();
 const present = usePresent();
+const narrow = useNarrow();
 const form = useTemplateRef<HTMLFormElement>("form");
 
 const clusters = useList<Cluster, never>(() => reads.list("/v1/clusters") as never);
@@ -238,6 +239,15 @@ async function submit(): Promise<void> {
     said.value = `${t("form.needs")} ${PERMISSION}`;
     return;
   }
+  // The gate read when sending (the window may have narrowed since the form was drawn):
+  // nothing sent, the host chosen kept, the reason said as the button says it.
+  const held = narrow();
+  if (held) {
+    said.value = "";
+    await nextTick();
+    said.value = held;
+    return;
+  }
   said.value = "";
   alert.value = null;
   warnings.value = [];
@@ -333,6 +343,7 @@ function outcome(result: DraftMove, host: string): void {
           type="submit"
           :loading="moving"
           :forbidden="allowed ? undefined : PERMISSION"
+          :reason="allowed ? narrow() : undefined"
           >{{ t("move.submit") }}</Button
         >
         <!-- There from the start, so that what it holds is said. -->

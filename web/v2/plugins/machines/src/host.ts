@@ -17,6 +17,7 @@ import {
   context,
   definePlugin,
   queryClient,
+  writeGate,
   type Context,
   type ObjectRef,
   type PluginDefinition,
@@ -209,6 +210,19 @@ export function useTexts(): Hosted["t"] {
 export function usePresent(): () => boolean {
   const { context: current } = useHosted();
   return () => current.value.time.present;
+}
+
+/**
+ * Why nothing is written in a frame under 1024 px, in words (`form.narrow`, the shell's
+ * `edit.why.narrow`), reactive; `undefined` when the width lets it through. The gate of
+ * writes of the shell, read of the context (`writeGate`; REQ-021-29, Q-021-36): a write
+ * stays in sight and says it — its button refused with this reason, its submission saying
+ * it instead of sending —, read again at the moment of sending (the window may have
+ * narrowed since). Said after a permission lacking, which widening would not change.
+ */
+export function useNarrow(): () => string | undefined {
+  const { context: current, t } = useHosted();
+  return () => (writeGate(current.value).refused === "narrow" ? t("form.narrow") : undefined);
 }
 
 /** Asks the host to close the element's place (an action in its dialog: `kartenn-close`). */

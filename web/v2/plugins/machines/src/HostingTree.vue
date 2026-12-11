@@ -58,7 +58,7 @@ import {
 } from "vue";
 import { useList, useLists } from "./data.ts";
 import { arrival, followLink, hrefOf, PAGES } from "./dom.ts";
-import { useHosted, useTexts } from "./host.ts";
+import { useHosted, useNarrow, useTexts } from "./host.ts";
 import { linesOf, type AlertLine } from "./problems.ts";
 import { limited, type Cluster, type Machine, type Summary } from "./reads.ts";
 import RetryAlert from "./RetryAlert.vue";
@@ -77,6 +77,12 @@ const { context, element } = useHosted();
 const tree = useTemplateRef<{ openMove(id: string): boolean }>("tree");
 const present = computed(() => context.value.time.present);
 const allowed = computed(() => context.value.user.has(PERMISSION));
+/**
+ * Under 1024 px nothing moves (the gate of writes; REQ-021-29, task 021-21g): the tree
+ * stays as it is, each target refused with this reason — after the refusals of `canMove`,
+ * which widening would not change — and « Déplacer vers… » too.
+ */
+const narrow = useNarrow();
 
 // ---------------------------------------------------------------------------- the reads
 
@@ -374,7 +380,10 @@ function check(node: TreeNode, target: TreeNode | null): MoveCheck {
     target && to ? { id: target.id, type: to, ...(kind ? { kind } : {}) } : null,
     env.value,
   );
-  return verdict.ok ? { ok: true } : refusalOf(verdict);
+  if (!verdict.ok) return refusalOf(verdict);
+  // The gate last, read at each check: a drop too, after the window narrowed.
+  const held = narrow();
+  return held ? { ok: false, reason: held } : { ok: true };
 }
 
 /**
@@ -500,10 +509,12 @@ async function onMove({ node, target }: MoveIntent): Promise<void> {
 const moveBlocked = computed(() => {
   const id = selected.value;
   if (id?.startsWith(PREVIEW)) return t("hosting.previewChosen");
-  if (!id || !model.value.types.has(id)) return t("hosting.pickFirst");
+  // Nothing chosen is no reason of its own: under 1024 px, choosing would not open it.
+  if (!id || !model.value.types.has(id)) return narrow() ?? t("hosting.pickFirst");
   if (model.value.types.get(id) === CLUSTER) return t("hosting.fixedCluster");
   if (states.get(id) === "pending") return t("hosting.inFlight");
-  return undefined;
+  // The gate after what the node itself holds (REQ-021-37): under 1024 px, no dialog opens.
+  return narrow();
 });
 function moveTo(): void {
   if (selected.value && !moveBlocked.value) tree.value?.openMove(selected.value);

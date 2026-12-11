@@ -728,6 +728,46 @@ export const draft: {
 // nommée par son spécifieur (`@kartenn/ui/style.css`), dans l'ordre des appels.
 ```
 
+### Contexte et porte d'écriture (REQ-021-29, Q-021-12, Q-021-36 ; tâche 21g)
+
+Le contexte que le shell pousse aux plugins porte la largeur du cadre à côté de la
+période, et la porte d'écriture du shell est une fonction du SDK, la même pour le shell et
+pour les plugins :
+
+```ts
+// La classe de largeur du cadre (020, « Adaptation à la largeur ») : compact < 600 px,
+// narrow de 600, standard de 1024, wide de 1280. Lue par le cadre seul, jamais par un
+// plugin dans la fenêtre ; `wide` sans cadre (un test, une maquette).
+export type WidthClass = "compact" | "narrow" | "standard" | "wide";
+export interface Context { user: User; time: TimeContext; width: WidthClass; locale: Locale }
+
+// La porte : rien sous `as_of` (`past`), rien sous 1024 px (`narrow`, classes `compact`
+// et `narrow`), le passé dit avant la largeur ; sous `valid_at` seul, le brouillon seul.
+export type WriteRefusal = "past" | "narrow";
+export interface WriteGate { quickEdit: boolean; draft: boolean; refused: WriteRefusal | null }
+export function writeGate(at: { time: TimeContext; width?: WidthClass }): WriteGate;
+
+export interface Command { /* … */ writes?: boolean }   // une commande qui écrit
+```
+
+- `context.width` change à chaque franchissement d'un seuil (`context.subscribe`), comme
+  `context.time` à chaque navigation ; `resetContext` (déconnexion) ne la touche pas : la
+  fenêtre n'a pas changé.
+- `writeGate(context.get())` est ce qu'un plugin lit avant d'offrir une écriture et relit
+  au moment de l'envoyer (`draft.add`, `draft.move`, `write.quick`) ; `writesOf` du shell
+  l'appelle, une seule règle. Refusée par `narrow`, l'écriture reste visible et dit
+  pourquoi (bouton refusé avec sa raison, note à la place du formulaire, cible d'un
+  déplacement refusée), comme `c` et `e` du shell ; une raison durable (droit manquant,
+  cycle, parent incompatible) se dit avant la porte (REQ-021-37, tâche 21h). Sous `past`
+  ou hors du présent, le plugin garde ce qu'il faisait (W9).
+- Le SDK ne refuse pas lui-même l'appel d'écriture : comme pour la période (W9), la porte
+  se lit dans l'interface, le serveur reste seul juge du droit ; la largeur n'est pas une
+  règle de sécurité.
+- `Command.writes: true` : la palette passe la commande par la porte. Sous `narrow`, son
+  entrée reste et son exécution dit le motif (`edit.why.narrow`, par une notification du
+  cadre) sans appeler `run` ; sous `past`, l'entrée n'est pas offerte (comme les commandes
+  « Créer » et « Modifier » du shell). Une commande sans `writes` n'est pas touchée.
+
 Manifeste (ajouts) :
 
 ```json

@@ -53,7 +53,7 @@ import CitedName from "./CitedName.vue";
 import { useList, useNotified } from "./data.ts";
 import { arrival, followLink, hostPageOf, hrefOf, PAGES } from "./dom.ts";
 import DraftForm from "./DraftForm.vue";
-import { useHosted, usePresent, useTexts } from "./host.ts";
+import { useHosted, useNarrow, usePresent, useTexts } from "./host.ts";
 import { KINDS, Names, type Cluster, type Machine } from "./reads.ts";
 import RetryAlert from "./RetryAlert.vue";
 
@@ -64,6 +64,8 @@ const AHEAD = 20;
 const t = useTexts();
 const { context, element } = useHosted();
 const present = usePresent();
+/** Under 1024 px, « Créer » stays, refused with this reason (REQ-021-29, task 021-21g). */
+const narrow = useNarrow();
 const names = useNotified((changed, live) => new Names(changed, live));
 
 // ------------------------------------------------------------------------------ filters
@@ -430,6 +432,7 @@ function added(): void {
         aria-haspopup="dialog"
         :aria-expanded="creating"
         :forbidden="canCreate ? undefined : CREATE"
+        :reason="canCreate ? narrow() : undefined"
         @click="creating = true"
         >{{ t("machines.create") }}</Button
       >

@@ -1,4 +1,10 @@
-import { api, ApiProblem } from "@kartenn/sdk";
+import {
+  api,
+  ApiProblem,
+  writeGate,
+  type WriteGate,
+  type WriteRefusal as SdkWriteRefusal,
+} from "@kartenn/sdk";
 import { setContext } from "@kartenn/sdk/host";
 import type { WidthClass } from "@kartenn/ui";
 import { computed, type ComputedRef } from "vue";
@@ -124,20 +130,13 @@ export function useTime(): ComputedRef<Time> {
  * frame narrower than 1024 px (`narrow`, REQ-021-29, Q-021-12). Its sentence is
  * `edit.why.<refusal>` (`refusalWords`).
  */
-export type WriteRefusal = "past" | "narrow";
+export type WriteRefusal = SdkWriteRefusal;
 
 /**
  * What may be written: at once (in place, applied), to the draft; and when neither, why
  * (`null` when the draft is open: under `valid_at` alone, it is the only way).
  */
-export interface Writes {
-  quickEdit: boolean;
-  draft: boolean;
-  refused: WriteRefusal | null;
-}
-
-/** The width classes under 1024 px, which read but do not write (Q-021-12). */
-const READING_ONLY: ReadonlySet<WidthClass> = new Set(["compact", "narrow"]);
+export type Writes = WriteGate;
 
 /**
  * The gate of writes (REQ-021-5, 007/W9; REQ-021-29, Q-021-12): nothing under `as_of`, the
@@ -145,14 +144,11 @@ const READING_ONLY: ReadonlySet<WidthClass> = new Set(["compact", "narrow"]);
  * after the past (widening the window would not open a date gone); a `valid_at` off the
  * present leaves the draft only (its changes take effect at that date). Without `width`,
  * the period alone: what a read that a write follows asks (the simulation of a closure); a
- * surface that writes passes it, by `useWrites`.
+ * surface that writes passes it, by `useWrites`. The one rule of the SDK (`writeGate`),
+ * which the plugins read of their context (task 021-21g, Q-021-36).
  */
 export function writesOf(time: Time, width?: WidthClass): Writes {
-  if (time.asOf !== null) return { quickEdit: false, draft: false, refused: "past" };
-  if (width !== undefined && READING_ONLY.has(width)) {
-    return { quickEdit: false, draft: false, refused: "narrow" };
-  }
-  return { quickEdit: time.present, draft: true, refused: null };
+  return writeGate({ time, width });
 }
 
 /** The gate of writes at the period of the route and the width of the frame, reactive. */

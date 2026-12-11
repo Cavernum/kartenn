@@ -33,8 +33,18 @@ export type {
 export { ApiProblem, NetworkError } from "./api/problem.ts";
 export type { Violation } from "./api/problem.ts";
 export type { components, paths, queries } from "./api/schema";
-export { context } from "./context.ts";
-export type { Context, Locale, ObjectRef, ObjectType, TimeContext, User } from "./context.ts";
+export { context, writeGate } from "./context.ts";
+export type {
+  Context,
+  Locale,
+  ObjectRef,
+  ObjectType,
+  TimeContext,
+  User,
+  WidthClass,
+  WriteGate,
+  WriteRefusal,
+} from "./context.ts";
 export { definePlugin } from "./extensions.ts";
 export type { Extension, ExtensionPoint, PluginDefinition, PluginHandle } from "./extensions.ts";
 export { draft } from "./draft.ts";

@@ -39,6 +39,50 @@ describe("context (REQ-007-14)", () => {
     expect(sdk.context.get().time.present).toBe(true);
   });
 
+  it("carries the width class of the frame beside the period (REQ-021-29, Q-021-36)", () => {
+    expect(sdk.context.get().width).toBe("wide");
+    const seen: sdk.WidthClass[] = [];
+    const stop = sdk.context.subscribe((c) => seen.push(c.width));
+    host.setContext({ width: "narrow" });
+    // A member that changes leaves the others as they were.
+    host.setContext({ time: { validAt: null, asOf: null } });
+    expect(sdk.context.get().width).toBe("narrow");
+    // A logout does not widen the window.
+    host.resetContext();
+    expect(sdk.context.get().width).toBe("narrow");
+    host.setContext({ width: "wide" });
+    stop();
+    expect(seen).toEqual(["narrow", "narrow", "narrow", "wide"]);
+  });
+
+  it("gates the writes on the period, then on the width (writeGate)", () => {
+    const present = { validAt: null, asOf: null, present: true };
+    const dated = { validAt: "2026-03-01T00:00:00Z", asOf: null, present: false };
+    const past = { validAt: null, asOf: "2026-03-01T00:00:00Z", present: false };
+    expect(sdk.writeGate({ time: present, width: "standard" })).toEqual({
+      quickEdit: true,
+      draft: true,
+      refused: null,
+    });
+    expect(sdk.writeGate({ time: dated, width: "wide" })).toEqual({
+      quickEdit: false,
+      draft: true,
+      refused: null,
+    });
+    for (const width of ["compact", "narrow"] as const) {
+      expect(sdk.writeGate({ time: present, width }).refused).toBe("narrow");
+      expect(sdk.writeGate({ time: dated, width }).draft).toBe(false);
+      // The past is said before the width.
+      expect(sdk.writeGate({ time: past, width }).refused).toBe("past");
+    }
+    // Without a width, the period alone.
+    expect(sdk.writeGate({ time: present }).refused).toBeNull();
+    // The context itself is what a plugin passes.
+    host.setContext({ width: "compact" });
+    expect(sdk.writeGate(sdk.context.get()).refused).toBe("narrow");
+    host.setContext({ width: "wide" });
+  });
+
   it("is the same object for every importer of the SDK", async () => {
     const again = await import("../src/index.ts");
     const fromTesting = await import("../src/context.ts");
