@@ -387,6 +387,46 @@ async fn an_undo_in_conflict_answers_409_with_the_list(pool: PgPool) {
     assert_eq!(slug_of(&pool, &id).await, "lab");
 }
 
+/// What the inverse does not restore is no object of the referential (task 006-33g3a): the
+/// undo of a declaration names it `{kind, id}`, by the identifier of the declaration.
+#[kartenn_testing::pg_test]
+async fn the_undo_of_a_declaration_lists_it_as_unsupported(pool: PgPool) {
+    let app = app_as(&pool, person(&pool, &["*"]).await);
+    let (status, body) = submit(
+        &app,
+        // With a domain, which the inverse closes: an inverse without operation is refused.
+        json!([{"op": "declare_property", "key": "custom.note", "type": "text",
+                "max_len": 40, "cardinality": "single", "carriers": ["prefix"]},
+               {"op": "create_domain", "slug": "lab"}]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let declaring = body["changeset"]["id"].as_str().unwrap().to_owned();
+    let declaration: Uuid =
+        sqlx::query_scalar("SELECT id FROM property_declaration WHERE key = 'custom.note'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+    let simulated = send(
+        &app,
+        act(
+            &format!("/v1/changesets/{declaring}/undo?simulate=true"),
+            Some("\"applied\""),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(simulated.status(), StatusCode::OK);
+    let simulated = json_of(simulated).await;
+    assert_eq!(simulated["undoes"]["id"], declaring.as_str());
+    assert_eq!(simulated["operations"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        simulated["unsupported"],
+        json!([{"kind": "property", "id": declaration}])
+    );
+}
+
 #[kartenn_testing::pg_test]
 async fn reading_needs_core_changeset_read(pool: PgPool) {
     let author = person(&pool, &["*"]).await;
