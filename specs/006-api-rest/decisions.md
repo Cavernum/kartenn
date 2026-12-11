@@ -35,7 +35,7 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   illisible.
 - H24 opérations rendues : une opération d'un changeset qui touche un objet illisible
   par le lecteur est servie masquée (`{"masked": true}`), les autres telles qu'écrites,
-  références résumées ; schéma de réponse distinct de celui des requêtes (à valider).
+  références résumées ; schéma de réponse distinct de celui des requêtes ; seule la lecture démasque.
 
 ## H1 — Périmètre
 - Décision : **conventions transverses et toute la surface existante** : erreurs,
@@ -598,8 +598,17 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   changesets) ; B, résumer les seules références (change le contrat et rompt
   l'aller-retour lecture puis soumission, sans fermer la fuite).
 - Décidé par : l'utilisateur (2026-12-11), arbitrage rapporté par la session principale ;
-  forme du contrat et règles par famille d'opérations : Claude, **à valider par
-  l'utilisateur** (design 006 « Opérations rendues », questions Q-H24-1 à Q-H24-6).
+  forme du contrat et règles par famille d'opérations : Claude, validées par
+  l'utilisateur (2026-12-11, formulaire de la session principale).
+- Précisions validées (2026-12-11, Q-H24-1 à 6 du design 006 « Opérations rendues ») :
+  forme masquée `{"masked": true}` seule, sans `op` ; l'auteur jugé comme tout lecteur,
+  au moment de la réponse ; seule la lecture démasque, ni `apply` ni `approval.self`
+  (la documentation des rôles livrés dit qu'un approbateur a besoin de la lecture) ; un
+  objet cité illisible réduit à `{id}`, l'opération en clair ; une création non
+  appliquée jugée sur l'emplacement qu'elle nomme ; les brouillons tels qu'écrits.
+- Reste ouvert, Q-H24-7 : le journal ne garde pas l'identifiant créé par chaque `local`
+  d'un changeset appliqué ; juger toute création sur l'emplacement nommé (proposé, sans
+  migration) ou journaliser la correspondance.
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,
