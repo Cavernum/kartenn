@@ -1470,16 +1470,18 @@ routeur complet, sauf mention « vrai TCP ».
       (hors de la garde, corps d'un problème ; à verser à la 33g5).
     - [ ] 33g3b. Opérations rendues (`Ref`, `Operation`) : une opération qui touche un
       objet illisible par le lecteur est servie masquée, les autres telles qu'écrites,
-      références résumées (REQ-006-43, H24 ; découpée en 33g3b1 à 33g3b4). **Spec à
-      valider par l'utilisateur** : rien ne se lance avant sa validation et les réponses
-      à Q-H24-1 à Q-H24-6 (design 006 « Opérations rendues »).
+      références résumées (REQ-006-43, H24 ; découpée en 33g3b1 à 33g3b4). Spec
+      validée par l'utilisateur le 2026-12-11 (formulaire de la session principale),
+      propositions (a) de Q-H24-1 à Q-H24-6 retenues (design 006 « Opérations
+      rendues ») : 33g3b1 à 33g3b4 lançables, dans l'ordre de leurs dépendances ; seules
+      les créations d'un changeset appliqué (33g3b2) attendent Q-H24-7.
       - arbitrage de l'utilisateur (2026-12-11, rapporté par la session principale) :
         option C. Écartées : A, exempter les opérations comme les corps d'un flux (aucun
         coût de contrat, genres et clés écrites restent lus de tout titulaire de
         `core.changeset.read`) ; B, résumer les seules références (schéma de réponse
         distinct, aller-retour rompu, `ChangesetView` et les deux SDK touchés, sans
         fermer la fuite).
-      - dépend de : validation de la spec ; 33g2 (`Summaries::or_closed`)
+      - dépend de : 33g2 (`Summaries::or_closed`)
       - [ ] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
         objets visés et de placement, les objets cités, la chaîne des `local` — verify :
         `k-check -p kartenn-rest rendered` (table : une opération de chaque variante
@@ -1489,6 +1491,15 @@ routeur complet, sauf mention « vrai TCP ».
           `rest/src/cycle.rs` `operations` (`carried`) ; échantillons de
           `rest/src/operation.rs` (`samples`, ≈ 1640) ; design 006 « Opérations
           rendues », familles 1 à 6
+        - constat (2026-12-11, par lecture) : le journal ne garde pas l'identifiant créé
+          par chaque `local` d'un changeset appliqué. `changeset_operation` porte
+          `(changeset_id, ordinal, payload)`, l'opération telle qu'écrite
+          (`kartenn-store-pg/migrations/0003_changesets.sql`, `src/write.rs` ≈ 1000,
+          `operations_of` ≈ 3209) ; un objet créé ne se retrouve que par sa colonne
+          `changeset_id`, sans rang (`src/undo.rs` `touched_sql`). Cette tâche rend donc
+          pour une création son placement nommé et son `local`, jamais un identifiant
+          créé ; ce qu'en fait la lisibilité d'un changeset appliqué est Q-H24-7
+          (33g3b2).
       - [ ] 33g3b2. Lisibilité d'une opération : objets existants (aux dates lues, puis
         là où ils vivaient), créations d'un changeset non appliqué jugées sur leur
         placement, opérations des droits sous `core.rbac.read` — verify :
@@ -1497,8 +1508,10 @@ routeur complet, sauf mention « vrai TCP ».
         - où : `rest/src/rendered.rs`, `summary.rs` (`Summaries::read`, `or_closed`,
           `readable_placed`), `rest/src/rights.rs` (≈ 79, `core.rbac.read`),
           l'autorisateur (`kartenn-service/src/authz.rs`, `PgAuthorizer::visibility`) ;
-          Q-H24-2, 3, 5
-        - dépend de : 33g3b1
+          Q-H24-2, 3, 5 (tranchées) ; la documentation des rôles livrés, à situer, dit
+          qu'un approbateur a besoin de la lecture des objets qu'il valide (Q-H24-3)
+        - dépend de : 33g3b1 ; Q-H24-7 pour les créations d'un changeset appliqué (à
+          arbitrer : sans réponse, s'arrêter sur ce cas, ne pas le trancher)
       - [ ] 33g3b3. Rendu et contrat : `operations` d'un changeset lu et de l'inverse
         simulé rendues (résumés, `{"masked": true}`), composants `RenderedOperation`,
         `RenderedRef`, `MaskedOperation` dérivés du schéma des requêtes, exemptions

@@ -545,8 +545,8 @@ Acceptation :
   ou absent aux dates de la lecture ; `label`, `slug` et `href` sont omis ensemble.
 
 #### REQ-006-43 — Opérations rendues d'un changeset
-*Spec à valider par l'utilisateur (arbitrage du 2026-12-11, H24, option C ; tâche
-006-33g3b). Non implémentée.*
+*Validée par l'utilisateur le 2026-12-11 (H24, option C ; tâche 006-33g3b). Non
+implémentée.*
 
 Quand kartenn rend les opérations d'un changeset (lecture d'un changeset, opérations de
 l'inverse d'une annulation simulée), kartenn doit rendre chacune telle que son auteur l'a
@@ -561,7 +561,14 @@ Si l'objet qu'une opération touche est inconnu ou absent aux dates lues, alors 
 doit la rendre masquée, à l'identique d'une opération dont l'objet est illisible.
 
 kartenn doit juger la lisibilité selon les droits que l'appelant tient au moment de la
-réponse, auteur du changeset compris. [H24, REQ-005-21, REQ-006-15]
+réponse, auteur du changeset compris ; seule la permission de lecture démasque, non
+celles d'appliquer ou d'approuver. [H24, REQ-005-21, REQ-006-15]
+
+Si une opération lisible cite sans l'écrire un objet que l'appelant ne lit pas (valeur
+d'une propriété de type référence, périmètre d'une liaison), alors kartenn doit rendre
+l'opération en clair et cet objet par son seul identifiant (REQ-006-42).
+
+Les opérations d'un brouillon, servies à son seul auteur, restent telles qu'écrites.
 
 Les corps des requêtes ne changent pas : kartenn doit refuser (400) une opération
 soumise qui porte un résumé ou `masked`. [REQ-006-12]

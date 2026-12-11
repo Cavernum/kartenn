@@ -203,8 +203,8 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
     `Location` et `Link` vers le nouveau changeset, plus `undoes` et `unsupported`
     (`[{kind, id}]`, ce qui n'est pas annulé) dans le corps ; `?simulate=true` → 200,
     la réponse de simulation plus les `operations` de l'inverse, rien d'écrit.
-- **Opérations rendues (H24, REQ-006-43, tâche 006-33g3b ; spec à valider par
-  l'utilisateur, non implémentée)** :
+- **Opérations rendues (H24, REQ-006-43, tâche 006-33g3b ; spec validée par
+  l'utilisateur le 2026-12-11, non implémentée ; Q-H24-7 reste ouverte)** :
   - schéma de réponse : `ChangesetDto.operations` et `operations` d'une annulation
     simulée quittent le composant `Operation` (qui reste celui des requêtes, inchangé,
     champs inconnus refusés) pour `RenderedOperation` : `oneOf` des variantes de
@@ -261,7 +261,10 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
     `schema.d.ts` et gardent le type `Operation` pour les écritures, `RenderedOperation`
     pour les lectures ; le client Python ne lit les opérations qu'en dictionnaires, seul
     son instantané du contrat change ;
-  - questions ouvertes (à trancher avant l'implémentation) :
+  - questions tranchées par l'utilisateur le 2026-12-11 (formulaire de la session
+    principale) : la proposition (a) de chacune est retenue. Q-H24-3 : la lecture seule
+    démasque, la documentation des rôles livrés doit dire qu'un approbateur a besoin de
+    la lecture des objets qu'il valide. Le libellé des questions reste pour mémoire :
     - Q-H24-1, forme masquée. (a) `{"masked": true}` seul (proposé) ; (b) garder `op`
       (`{"op": "close", "masked": true}`) : l'écran dit ce qui se fait et quelle
       permission manque, mais `create_prefix` ou `close_role` disent le genre, la fuite
@@ -288,6 +291,19 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
       laisser telles qu'écrites, corps que l'auteur réédite et resoumet (proposé) ;
       (b) même règle. Le 409 `undo-conflict` (`conflicts` `[{kind, id, …}]`) et le
       titre d'un changeset dans la liste (`motive`) ne sont pas couverts ici (33g5).
+  - question restée ouverte, Q-H24-7 (constat du 2026-12-11, par lecture) : le journal
+    ne garde pas l'identifiant créé par chaque `local`. `changeset_operation` ne porte
+    que `(changeset_id, ordinal, payload)`, l'opération telle qu'écrite (migration 0003,
+    `kartenn-store-pg/src/write.rs` ≈ 1000) ; les objets créés ne se retrouvent que par
+    leur colonne `changeset_id`, table par table, sans rang (`undo.rs` `touched_sql`).
+    La famille 2 ne peut donc pas juger « l'objet lui-même » d'un changeset appliqué
+    telle qu'écrite. (a) juger toute création, appliquée ou non, sur le placement
+    qu'elle nomme, comme Q-H24-5 (proposé) : aucune migration, une seule règle ; une
+    création reste lue là où elle a été faite même si l'objet a été déplacé depuis.
+    (b) journaliser `local` → identifiant (migration, écriture du pipeline, lecture) :
+    juge l'objet tel qu'il est, mais change le schéma et ne vaut pas pour les
+    changesets déjà appliqués. La 33g3b2 attend cette réponse pour les seules créations
+    appliquées.
 - **Droits (arbitrage du 2026-10-19, 006-18)** :
   - lecture : rôles, liaisons, rattachements, comptes de service et identités exigent
     `core.rbac.read`, nouvelle permission du catalogue 005, globale uniquement
