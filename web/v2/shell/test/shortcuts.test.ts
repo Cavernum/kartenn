@@ -651,8 +651,9 @@ describe("palette", () => {
       permission: "core.vlan_group.edit",
       run,
     };
-    expect(pluginEntries([command], (p) => READER.has(p))).toEqual([]);
-    const entries = pluginEntries([command], (p) => ADMIN.has(p));
+    const open = { writes: writesOf(timeOf({}), "wide"), words: () => null, say: () => {} };
+    expect(pluginEntries([command], (p) => READER.has(p), open)).toEqual([]);
+    const entries = pluginEntries([command], (p) => ADMIN.has(p), open);
     expect(entries.map((e) => e.label)).toEqual(["Créer un groupe de VLAN"]);
     entries[0]!.run();
     expect(run).toHaveBeenCalledTimes(1);

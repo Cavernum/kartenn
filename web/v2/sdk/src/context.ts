@@ -39,7 +39,9 @@ export type Locale = "fr" | "en";
 /**
  * The width class of the frame (spec 020, « Adaptation à la largeur »): `compact` under
  * 600 px, `narrow` from 600, `standard` from 1024, `wide` from 1280. Read by the frame
- * alone; `wide` without one (a test, a mock-up).
+ * alone; `wide` without one (a test, a mock-up). The same names as `WidthClass` of
+ * `@kartenn/ui`, written here too: neither package depends on the other (the shell, which
+ * passes one for the other, fails to compile if they part).
  */
 export type WidthClass = "compact" | "narrow" | "standard" | "wide";
 
@@ -74,13 +76,12 @@ const READING_ONLY: ReadonlySet<WidthClass> = new Set(["compact", "narrow"]);
  * The gate of writes, the shell's and the plugins' (REQ-021-5, 007/W9; REQ-021-29,
  * Q-021-12, Q-021-36): nothing under `as_of`, the draft included; nothing under 1024 px
  * either (`width`), said after the past (widening the window would not open a date gone);
- * a `valid_at` off the present leaves the draft only. Without `width`, the period alone.
- * A plugin reads it of `context.get()` before it offers a write, and again when it sends
- * it.
+ * a `valid_at` off the present leaves the draft only. A plugin reads it of
+ * `context.get()` before it offers a write, and again when it sends it.
  */
-export function writeGate(at: { time: TimeContext; width?: WidthClass | undefined }): WriteGate {
+export function writeGate(at: { time: TimeContext; width: WidthClass }): WriteGate {
   if (at.time.asOf !== null) return { quickEdit: false, draft: false, refused: "past" };
-  if (at.width !== undefined && READING_ONLY.has(at.width)) {
+  if (READING_ONLY.has(at.width)) {
     return { quickEdit: false, draft: false, refused: "narrow" };
   }
   return { quickEdit: at.time.present, draft: true, refused: null };

@@ -4,7 +4,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import { queryClient, type components, type Extension, type User } from "@kartenn/sdk";
-import { resetContext } from "@kartenn/sdk/host";
+import { resetContext, setContext } from "@kartenn/sdk/host";
 import { announcePlugin, fakeFetch, mount, type Mounted } from "@kartenn/sdk/testing";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import en from "../public/i18n/en.json";
@@ -163,6 +163,9 @@ const rows = (element: HTMLElement, name: string) => {
     .slice(1)
     .map((row) => [...row.querySelectorAll("[role=gridcell]")].map((c) => c.textContent?.trim()));
 };
+
+/** The sentence of the gate of writes under 1024 px (`form.narrow`). */
+const NARROW = en.form.narrow;
 
 const buttonOf = (element: HTMLElement, name: string) =>
   [...element.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
@@ -435,6 +438,67 @@ describe("the list of the machines (task 18cb)", () => {
     expect(name.hasAttribute("aria-invalid")).toBe(false);
   });
 
+  it("under 1024 px refuses « Create » and the send of a drawer left open, what is typed kept (task 021-21g)", async () => {
+    const posted: unknown[] = [];
+    history.replaceState(null, "", "/x/machines/machines");
+    mounted = mount("machines-machines", {
+      context: { locale: "en", user: user() },
+      fetch: fakeFetch({
+        ...reads,
+        "GET /v1/machines": () => page([]),
+        "GET /v1/drafts": () => page([]),
+        "POST /v1/drafts": ({ body }) => {
+          posted.push(body);
+          return draftOf((body as { operations: unknown[] }).operations, 1, 201);
+        },
+      }),
+    });
+    const { element } = mounted;
+    await text(element, "No machine");
+    const opener = buttonOf(element, "Create a machine");
+    const described = (button: HTMLElement) =>
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+    try {
+      // `MachineList`: « Create » refused with the width, no drawer opened.
+      setContext({ width: "narrow" });
+      await vi.waitFor(() => expect(opener.getAttribute("aria-disabled")).toBe("true"));
+      expect(described(opener)).toContain(NARROW);
+      opener.click();
+      await new Promise((done) => setTimeout(done, 20));
+      expect(document.querySelector("[role=dialog]")).toBeNull();
+      // `DraftForm`: the drawer opened and filled at 1024 px, then the window narrowed.
+      setContext({ width: "standard" });
+      await vi.waitFor(() => expect(opener.hasAttribute("aria-disabled")).toBe(false));
+      opener.click();
+      const drawer = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLElement>("[role=dialog]");
+        expect(found?.textContent).toContain("Create a machine");
+        return found!;
+      });
+      await text(drawer, "exemple");
+      type(drawer, "Name", "srv-n");
+      const form = drawer.querySelector("form") as HTMLFormElement;
+      const submit = buttonOf(drawer, "Add to the draft");
+      setContext({ width: "narrow" });
+      await vi.waitFor(() => expect(submit.getAttribute("aria-disabled")).toBe("true"));
+      expect(described(submit)).toContain(NARROW);
+      // Left open, its input kept; sent anyway (Enter): the reason said, nothing sent.
+      expect(document.querySelector("[role=dialog]")).toBe(drawer);
+      form.requestSubmit();
+      await vi.waitFor(() => expect(form.querySelector("[role=status]")?.textContent).toBe(NARROW));
+      expect(posted).toEqual([]);
+      expect(form.querySelector<HTMLInputElement>("input")!.value).toBe("srv-n");
+      // Widened: it goes.
+      setContext({ width: "wide" });
+      await vi.waitFor(() => expect(submit.hasAttribute("aria-disabled")).toBe(false));
+      form.requestSubmit();
+      await text(drawer, "Operation added; the draft holds 1.");
+      expect(posted).toHaveLength(1);
+    } finally {
+      setContext({ width: "wide" });
+    }
+  });
+
   it("keeps the button visible but refused without the permission, the button gone at another date", async () => {
     history.replaceState(null, "", "/x/machines/machines");
     mounted = mount("machines-machines", {
@@ -621,6 +685,44 @@ describe("the record of a machine (task 18cb)", () => {
     await new Promise((done) => setTimeout(done, 20));
     expect(posted).toEqual([]);
     input.blur();
+  });
+
+  it("under 1024 px refuses the move of the host chosen before the window narrowed, nothing sent (task 021-21g)", async () => {
+    history.replaceState(null, "", `/x/machines/machines/${MACHINE}`);
+    const posted: unknown[] = [];
+    mounted = mount("machines-machines", {
+      context: { locale: "en", user: user() },
+      fetch: fakeFetch({
+        ...reads,
+        "POST /v1/drafts": ({ body }) => (posted.push(body), draftOf([])),
+      }),
+    });
+    const { element } = mounted;
+    await text(element, "srv-a");
+    await vi.waitFor(async () => expect((await suggested(element, "")).length).toBe(5));
+    const form = element.querySelector<HTMLFormElement>("section form")!;
+    const submit = buttonOf(form, "Move in the draft");
+    expect(submit.hasAttribute("aria-disabled")).toBe(false);
+    try {
+      setContext({ width: "narrow" });
+      await vi.waitFor(() => expect(submit.getAttribute("aria-disabled")).toBe("true"));
+      expect(
+        document.getElementById(submit.getAttribute("aria-describedby") ?? "")?.textContent,
+      ).toContain(NARROW);
+      // A host `canMove` admits, sent anyway: the width said in the status, nothing sent.
+      await move(element, "srv-b");
+      // The form's own status, after the one of its combobox.
+      await vi.waitFor(() =>
+        expect([...form.querySelectorAll("[role=status]")].at(-1)?.textContent).toBe(NARROW),
+      );
+      await new Promise((done) => setTimeout(done, 20));
+      expect(posted).toEqual([]);
+      expect(form.querySelector<HTMLInputElement>("input[role=combobox]")!.value).toContain(
+        "srv-b",
+      );
+    } finally {
+      setContext({ width: "wide" });
+    }
   });
 
   it("stops reading the hosts at a page refused, said with « Retry », read again only then", async () => {

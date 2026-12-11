@@ -29,6 +29,7 @@
     "submit": "Ajouter au brouillon",
     "added": "Opération ajoutée ; le brouillon en compte {n}.",
     "failed": "Ajout impossible",
+    "narrow": "Modification à partir de 1024 px de large : élargissez la fenêtre pour modifier.",
     "close": "Fermer"
   },
   "widget": {

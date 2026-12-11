@@ -745,11 +745,14 @@ export interface Context { user: User; time: TimeContext; width: WidthClass; loc
 // et `narrow`), le passé dit avant la largeur ; sous `valid_at` seul, le brouillon seul.
 export type WriteRefusal = "past" | "narrow";
 export interface WriteGate { quickEdit: boolean; draft: boolean; refused: WriteRefusal | null }
-export function writeGate(at: { time: TimeContext; width?: WidthClass }): WriteGate;
+export function writeGate(at: { time: TimeContext; width: WidthClass }): WriteGate;
 
 export interface Command { /* … */ writes?: boolean }   // une commande qui écrit
 ```
 
+- `WidthClass` est écrit au SDK comme dans `@kartenn/ui` (`components/layout.ts`), les
+  mêmes quatre noms : aucun des deux paquets ne dépend de l'autre, et le shell, qui passe
+  l'un pour l'autre (`frame/width.ts`, `writesOf`), ne compile plus s'ils divergent.
 - `context.width` change à chaque franchissement d'un seuil (`context.subscribe`), comme
   `context.time` à chaque navigation ; `resetContext` (déconnexion) ne la touche pas : la
   fenêtre n'a pas changé.

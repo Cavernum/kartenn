@@ -148,7 +148,8 @@ export type Writes = WriteGate;
  * which the plugins read of their context (task 021-21g, Q-021-36).
  */
 export function writesOf(time: Time, width?: WidthClass): Writes {
-  return writeGate({ time, width });
+  // Without a width, the period alone: the gate as a frame wide enough reads it.
+  return writeGate({ time, width: width ?? "wide" });
 }
 
 /** The gate of writes at the period of the route and the width of the frame, reactive. */

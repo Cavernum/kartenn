@@ -47,25 +47,25 @@ export interface CommandGate {
  * rights. One that writes (`writes`) goes through the gate of writes (REQ-021-29, Q-021-36,
  * task 021-21g), as the shell's « Créer » and « Modifier » (`offered`): under `as_of` it is
  * left out; in a frame under 1024 px its entry stays and its run says why (`gate.say`),
- * the command itself not called. Without `gate`, the rights alone.
+ * the command itself not called.
  */
 export function pluginEntries(
   commands: readonly Command[],
   has: (permission: string) => boolean,
-  gate?: CommandGate,
+  gate: CommandGate,
 ): PaletteEntry[] {
-  const refused = gate?.writes.refused ?? null;
+  const { refused } = gate.writes;
   return commands
     .filter((command) => !command.permission || has(command.permission))
     .filter((command) => !(command.writes && refused === "past"))
     .map((command) => {
-      const why = command.writes && gate && refused !== null ? gate.words(gate.writes) : null;
+      const why = command.writes && refused !== null ? gate.words(gate.writes) : null;
       return {
         id: `plugin:${command.id}`,
         label: command.label(),
         icon: "command",
         ...(command.keywords ? { keywords: command.keywords } : {}),
-        run: why !== null ? () => gate!.say(why) : () => void command.run(),
+        run: why !== null ? () => gate.say(why) : () => void command.run(),
       };
     });
 }

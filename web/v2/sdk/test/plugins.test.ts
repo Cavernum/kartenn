@@ -75,8 +75,6 @@ describe("context (REQ-007-14)", () => {
       // The past is said before the width.
       expect(sdk.writeGate({ time: past, width }).refused).toBe("past");
     }
-    // Without a width, the period alone.
-    expect(sdk.writeGate({ time: present }).refused).toBeNull();
     // The context itself is what a plugin passes.
     host.setContext({ width: "compact" });
     expect(sdk.writeGate(sdk.context.get()).refused).toBe("narrow");
