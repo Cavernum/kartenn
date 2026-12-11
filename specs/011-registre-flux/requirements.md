@@ -98,7 +98,10 @@ Acceptation :
 - Prolongation dont la portion ajoutée est refusée par une règle `deny` : approuvable
   seulement avec une dérogation (`flow.waiver.required` sinon).
 - L'auteur de la prolongation l'approuve lui-même : refusé (`flow.separation`).
-- Prolonger un flux `expired` : refusé (`flow.update.ended`).
+- Prolonger un flux `expired` : refusé comme un flux qui n'existe pas
+  (`core.reference.unknown`) : un flux terminé ne désigne plus rien en vigueur, et
+  l'auteur sans droit sur lui ne le distingue pas d'un flux inconnu (INV-63 ; amendé le
+  2026-12-11, tâche 002-29d5).
 - Changer la destination ou le service d'un flux : refusé (`flow.update.identity`).
 
 #### REQ-011-20 — Sorte de flux

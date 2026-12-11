@@ -61,10 +61,6 @@ pub(crate) static ENGLISH: English = English {
             "Changing an endpoint or the service of a flow makes a new one: the change is refused.",
         ),
         (
-            "flow.update.ended",
-            "An ended flow is not extended: a new request replaces it.",
-        ),
-        (
             "flow.review.required",
             "A flow whose outcome is not automatic applies only after review.",
         ),

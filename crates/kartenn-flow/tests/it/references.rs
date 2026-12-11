@@ -905,12 +905,10 @@ async fn no_right_reaches_through_a_hidden_reference(pool: PgPool) {
 }
 
 /// INV-63 on the extension of a flow (F20): an author without the right on a flow that has
-/// ended gets the answer of a flow that does not exist or is out of his reach. Red: the
-/// plan refuses `flow.update.ended` before the rights, and refused after them the flow
-/// ended would be a reference to an object not in force, `core.reference.unknown` for
-/// whoever reads it where REQ-011-4 says `flow.update.ended` (task 002-29d5, to arbitrate).
+/// ended gets the answer of a flow that does not exist or is out of his reach. The plan
+/// has no refusal of its own for it: a flow that has ended is a reference to an object not
+/// in force, `core.reference.unknown` after the rights (REQ-011-4, task 002-29d5).
 #[kartenn_testing::pg_test]
-#[ignore = "task 002-29d5: the refusal of an ended flow, to arbitrate"]
 async fn an_ended_flow_answers_as_an_absent_one(pool: PgPool) {
     let o = Objects::new(&pool).await;
     let editor = o.holding(WRITE).await;

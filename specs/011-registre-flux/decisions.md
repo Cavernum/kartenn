@@ -333,8 +333,18 @@ l'amendement de D30 (validité dérivée).
   dérogation sont distincts du demandeur du flux et de l'auteur de la prolongation (ou
   de son « pour le compte de »). Droit de demander une prolongation : `flow.flow.request`
   (explication réduite) ou `flow.flow.write` sur l'entité. Un flux arrivé à sa fin
-  (`expired`, `withdrawn`) ne se prolonge pas (`flow.update.ended`) : il se renouvelle
-  par une nouvelle demande. La prolongation compte pour le déclencheur `flow.created`.
+  (`expired`, `withdrawn`) ne se prolonge pas : il se renouvelle par une nouvelle
+  demande. La prolongation compte pour le déclencheur `flow.created`.
+- Amendement (2026-12-11, tâche 002-29d5, option A) : la prolongation d'un flux terminé
+  n'a plus de règle propre. La règle `flow.update.ended`, refusée à la planification
+  avant les droits, laissait un auteur sans droit distinguer un flux terminé d'un flux
+  inconnu, et retrouver sa date de fin par dichotomie sur `end` (INV-63). Un flux
+  terminé est une référence qui ne désigne rien en vigueur : le contrôle des
+  désignations répond `core.reference.unknown`, après les droits, comme pour un flux
+  absent ou hors d'atteinte ; la règle est retirée du catalogue. Rejeté : (B) un
+  résolveur de module qui désigne l'objet à une autre date que le début de la période
+  (touche le contrat de module, ADR 0026, et le pipeline) ; (C) le renvoi à la tâche
+  002-31 (la fuite resterait ouverte après la v0.2). Décidé par : l'utilisateur.
 - Pourquoi : un flux instruit garde son identité et son historique à l'échéance, au lieu
   d'un nouveau flux par an ; l'instruction et ses plafonds s'appliquent comme à la
   demande, rien ne se prolonge seul (F18).

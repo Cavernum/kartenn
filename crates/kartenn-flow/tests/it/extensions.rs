@@ -367,7 +367,8 @@ async fn acceptance_of_req_011_4_the_author_does_not_review_the_extension(pool: 
     assert!(about(end_of(&pool, id).await, 90));
 }
 
-/// REQ-011-4: a flow that has ended is not extended (`flow.update.ended`).
+/// REQ-011-4: a flow that has ended is not extended; it designates nothing in force, and
+/// answers as a flow that does not exist (`core.reference.unknown`, F20).
 #[kartenn_testing::pg_test]
 async fn acceptance_of_req_011_4_an_ended_flow_is_not_extended(pool: PgPool) {
     let env = Env::new(&pool).await;
@@ -388,7 +389,15 @@ async fn acceptance_of_req_011_4_an_ended_flow_is_not_extended(pool: PgPool) {
     let outcome = env
         .submit_as(&Unrestricted, env.author, vec![extend(id, Some(30))])
         .await;
-    assert_eq!(rules(&outcome), ["flow.update.ended"]);
+    assert_eq!(rules(&outcome), ["core.reference.unknown"]);
+    let absent = env
+        .submit_as(
+            &Unrestricted,
+            env.author,
+            vec![extend(Uuid::now_v7(), Some(30))],
+        )
+        .await;
+    assert_eq!(rules(&absent), ["core.reference.unknown"]);
 }
 
 /// REQ-011-6: under an active policy `flow.created ≥ 1`, an automatic extension waits for

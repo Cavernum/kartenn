@@ -103,8 +103,9 @@ prolongées), l'évaluation est recalculée sur la portion ajoutée et
 `flow_notice` annoncera la nouvelle fin. Contrôles : `check_review` sur la fin approuvée
 (plafond compté depuis la décision), `flow.waiver.required` si la portion ajoutée est
 refusée sans `waive`, `flow.separation` contre le demandeur du flux **et** l'auteur de
-la prolongation (ou son `on_behalf_of`), `flow.update.ended` (erreur, nouvelle règle)
-pour un flux dont la fin est passée. La mesure `created` compte les prolongations
+la prolongation (ou son `on_behalf_of`). Un flux dont la fin est passée n'a ni ancre ni
+refus propre : il ne désigne plus rien en vigueur, et le contrôle des désignations
+répond `core.reference.unknown` après les droits (F20 amendée, INV-63). La mesure `created` compte les prolongations
 (`pg::written_counts`). Un rejet passe par le crochet `ended` (N38) comme une demande :
 `flow_rejection` garde la prolongation refusée, le flux garde sa fin.
 
@@ -238,7 +239,7 @@ Celles de la 010 (design 010, § Exigences : N1 à N37, M1 à M10) s'appliquent,
 | Flux conforme sans fin dont la politique change | réévalué ; `noncompliant` s'il bascule, sans écriture d'état |
 | Dérogation échue, flux toujours refusé | `noncompliant` à la date de fin ; anomalie ouverte par la tâche `flow.expiry` |
 | Prolongation d'un flux daté ou d'une dérogation | réévaluée sur la nouvelle portion contre la politique du jour ; celle d'un flux est triée et instruite si elle n'est pas automatique (F20) |
-| Prolongation d'un flux `expired` ou `withdrawn` | refusée (`flow.update.ended`) : nouvelle demande (F20) |
+| Prolongation d'un flux `expired` ou `withdrawn` | refusée comme un flux absent (`core.reference.unknown`) : nouvelle demande (F20 amendée) |
 | Demande sans dossier complet | issue `review` (condition « dossier ») : instruction |
 | Port sans service | refusé, issue `review` (REQ-010-14) : instruction ; l'instructeur fait ajouter le service ou rejette |
 

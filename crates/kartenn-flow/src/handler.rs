@@ -38,7 +38,7 @@ use crate::module::FLOW;
 use crate::pg;
 use crate::rules::{
     ENDPOINT_INVALID, FIELD_INVALID, REFERENCE_SYSTEM, REVIEW_END_REQUIRED, REVIEW_REQUIRED,
-    SEPARATION, UPDATE_ENDED, UPDATE_IDENTITY, VERDICT_PARTIAL, WAIVER_INVALID, WAIVER_REQUIRED,
+    SEPARATION, UPDATE_IDENTITY, VERDICT_PARTIAL, WAIVER_INVALID, WAIVER_REQUIRED,
 };
 
 /// The permission whose holder reviews a request (REQ-011-22).
@@ -672,20 +672,18 @@ impl Handler {
             patch.insert("personal_data".into(), Value::Bool(p));
         }
         // A later end, or none on a dated flow: an extension (F20), anchored on the portion
-        // it adds, triaged there; a flow that has ended is not extended.
-        let current = c.current.as_ref();
-        let extension = current
+        // it adds, triaged there. A flow that has ended gets no anchor and no refusal of
+        // its own: it designates nothing in force, and the check of the designations
+        // answers `core.reference.unknown` after the rights, as for a flow that does not
+        // exist (F20, INV-63).
+        let extension = c
+            .current
+            .as_ref()
+            .filter(|cur| cur["ended"] != true)
             .and_then(|cur| cur["end"].as_i64())
             .filter(|&from| extends(from, c.end, c.end_removed));
         let mut core = Vec::new();
-        if let (Some(from), Some(current)) = (extension, current) {
-            if current["ended"] == true {
-                return Err(Violation::new(
-                    &UPDATE_ENDED,
-                    "a flow that has ended is not extended: request a new flow",
-                )
-                .with_subjects([id]));
-            }
+        if let Some(from) = extension {
             core.push(Self::extension_anchor(operation, &c, id, from)?);
         }
         Ok(ModulePlan {

@@ -826,7 +826,7 @@ voir [`../README.md`](../README.md). « verify » = commande ou test qui prouve 
     - reste : un refus `policy.admin` de qui applique ne nomme pas, dans la raison de
       l'auteur, les politiques d'approbation (hors `kinds_in_force`), gardées pour l'audit ;
       coût : une lecture de plus par refus d'application (banc de la 29d7, point 1)
-  - [ ] 29d5. (arbitré par l'utilisateur le 2026-12-11 : option A — un flux terminé
+  - [x] 29d5. (arbitré par l'utilisateur le 2026-12-11 : option A — un flux terminé
     répond `core.reference.unknown` comme un flux absent, REQ-011-4 et F20 amendées, règle
     `flow.update.ended` retirée ; options B et C écartées) La prolongation d'un flux terminé (F20) : `plan_update`
     (`crates/kartenn-flow/src/handler.rs`, `UPDATE_ENDED`) refuse `flow.update.ended` à la
@@ -853,6 +853,19 @@ voir [`../README.md`](../README.md). « verify » = commande ou test qui prouve 
     `k-check -p kartenn-flow`
     - où : `crates/kartenn-flow/src/handler.rs` (`plan_update`, `apply_plan`),
       `tests/it/extensions.rs` (370 à 392), `specs/011-registre-flux/requirements.md` (101)
+    - fait le 2026-12-11 : `plan_update` ne refuse plus rien pour un flux terminé et ne
+      lui donne pas d'ancre ; le contrôle des désignations répond
+      `core.reference.unknown` après les droits. Règle `flow.update.ended` retirée
+      (`rules.rs`, `labels.rs`, `docs/spec/regles-modules.md` régénéré,
+      `docs/spec/interfaces.md`) ; REQ-011-4, F20 et le design de la 011 amendés,
+      l'exemple de la 018 (REQ et décision) passe à `flow.update.identity`. Tests :
+      `an_ended_flow_answers_as_an_absent_one` (plus ignoré),
+      `acceptance_of_req_011_4_an_ended_flow_is_not_extended` (même réponse qu'un
+      identifiant inconnu), `suggestions.rs` de `kartenn-rest`. Maquette E22, vue
+      « échu » : l'alerte ne cite plus de code de règle (captures `E22-echu` réécrites)
+    - choix : l'état `ended` de la complétion est gardé, pour ne pas ancrer la portion
+      ajoutée d'un flux terminé ; l'alerte de la maquette, une information et non un
+      refus du serveur, perd son code plutôt que d'afficher `core.reference.unknown`
   - [x] 29d4. `kartenn-policy` : parcours de ses 22 types, dont chaque champ de `Fields`
     (`objects.rs` 26 à 91), `axis.update`, `matrix.set` et `infer.rs` (729 à 820), et
     fuites — verify : `k-check -p kartenn-policy`

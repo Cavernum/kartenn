@@ -39,7 +39,7 @@ async fn the_rule_catalogue_is_served(pool: PgPool) {
         (&import["severity"], &import["module"]),
         (&"error".into(), &"core".into())
     );
-    assert_eq!(of("flow.update.ended")["module"], "flow");
+    assert_eq!(of("flow.update.identity")["module"], "flow");
     assert_eq!(
         of("prop.resolution.expected_mismatch")["severity"],
         "warning"
