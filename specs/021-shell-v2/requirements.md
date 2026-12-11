@@ -337,8 +337,8 @@ Acceptation :
 - Cible sur laquelle l'utilisateur n'a pas le droit d'écriture : refus avec motif.
 - Sous `as_of` : aucun glisser possible.
 
-*Amendement proposé le 2026-11-14 (tâche 24f, Q-021-31 à 35), à valider par
-l'utilisateur ; rien n'en est encore en vigueur* : dans un arbre rendu par un plugin
+*Amendement du 2026-11-14 (tâche 24f, Q-021-31 à 35), validé par l'utilisateur le
+2026-12-11* : dans un arbre rendu par un plugin
 (l'hébergement des machines), Ctrl+Entrée sur un dépôt accepté demande au shell
 d'appliquer le déplacement tout de suite ; le shell demande lui-même le motif, contrôle
 que l'écriture est bien ce changement de parent et l'envoie avec `?approval=self` pour le

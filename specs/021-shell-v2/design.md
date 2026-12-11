@@ -58,7 +58,7 @@ sont gardées, amendées ou remplacées ainsi.
 | REQ-007-34 à 41 (E2E, émetteur, origine, navigateurs, licences, ajouts à l'API) | gardées | captures de la 020 en plus |
 | W1 à W6, W8, W9, W14 à W16, W18 | gardées | — |
 | W7 (SDK seule instance partagée) | amendée | ADR 0038 |
-| W10 (écriture) | amendée | édition en place (X15) ; *proposé le 2026-11-14, à valider* : déplacement d'un arbre de plugin appliqué par le shell pour son compte (tâche 24f, § « Déplacement appliqué depuis un arbre de plugin ») |
+| W10 (écriture) | amendée | édition en place (X15) ; *validé le 2026-12-11* : déplacement d'un arbre de plugin appliqué par le shell pour son compte (tâche 24f, § « Déplacement appliqué depuis un arbre de plugin ») |
 | W11 (vue-i18n) | gardée | D-1 : Vue 3 |
 | W12 (Reka UI, jetons) | remplacée | 020, ADR 0036 |
 | W13 (budgets) | remplacée | X30 |
@@ -497,7 +497,7 @@ sequenceDiagram
   dans le brouillon » à sa place d'origine, l'aperçu montrant la nouvelle place ; refus
   (simulation invalide, 422, 403, 412) → `moveState = { refused }` avec code, nœud
   inchangé. Dans un arbre rendu par un plugin, le changeset immédiat passe par le shell
-  (proposé le 2026-11-14, à valider : § « Déplacement appliqué depuis un arbre de
+  (validé le 2026-12-11 : § « Déplacement appliqué depuis un arbre de
   plugin »).
 - **Invariant** (REQ-021-34) : la garde du composant (REQ-020-32) est active dans les
   parcours ; le test de propriété de bout en bout (tâche 24) génère des suites aléatoires
@@ -1144,7 +1144,7 @@ plugins, amende 0025), acceptées le 2026-10-23 ; ADR 0011 et D17 inchangées.
   https://tanstack.com/query/latest/docs/framework/vue/guides/important-defaults ;
   `…/guides/optimistic-updates`.
 - WCAG 2.2, 2.1.4 « Character Key Shortcuts » : https://www.w3.org/TR/WCAG22/#character-key-shortcuts.
-- Activation de l'utilisateur (tâche 24f, proposé) : WHATWG HTML, « Tracking user
+- Activation de l'utilisateur (tâche 24f) : WHATWG HTML, « Tracking user
   activation » et interface `UserActivation`,
   https://html.spec.whatwg.org/multipage/interaction.html ; WCAG 2.2, 2.5.7 « Dragging
   Movements » : https://www.w3.org/TR/WCAG22/#dragging-movements.

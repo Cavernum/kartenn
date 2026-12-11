@@ -536,13 +536,16 @@ Tranchés le 2026-11-03 par l'utilisateur, d'après les 11g, 11i et 11j :
   routes `/v1/changesets` le gardent sous `core.changeset.read`. Retenu (utilisateur,
   2026-11-13).
 
-## Questions du 2026-11-14 (tâche 24f, à arbitrer par l'utilisateur)
+## Questions du 2026-11-14 (tâche 24f, arbitrées par l'utilisateur le 2026-12-11)
 
-Spec de la 24f, proposée le 2026-11-14 et non validée : amendement de REQ-021-32
+Spec de la 24f, proposée le 2026-11-14, validée le 2026-12-11 : amendement de REQ-021-32
 (requirements), de W10 (design, tableau « Ce qui reste de la 007 ») et du contrat
 d'écriture du SDK des plugins (design, § « Déplacement appliqué depuis un arbre de
-plugin »). Le design suit les recommandations ci-dessous ; aucune n'est retenue tant que
-l'utilisateur ne l'a pas dit. Point de départ : Q-021-16 (2026-11-11).
+plugin »). **Retenu par l'utilisateur le 2026-12-11** : Q-021-31 (a) `write.move` ; Q-021-32 (a)
+dialogue du motif du shell ; Q-021-33 (a) garantie de parcours, les autres écritures du
+SDK restant offertes ((b) et (c) écartées : la 24fe n'a pas d'objet) ; Q-021-34 (b)
+clavier et « Déplacer vers… », un dépôt au pointeur toujours au brouillon ; Q-021-35 (a)
+`1.0.0` inchangée. Le design suit ces choix. Point de départ : Q-021-16 (2026-11-11).
 
 - **Q-021-31 — Forme de l'API offerte au plugin.** Ce que le plugin demande : un
   changement de parent appliqué tout de suite ; ce que le shell garde : le motif, le

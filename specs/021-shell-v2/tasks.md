@@ -6366,18 +6366,17 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     vers la ligne 61) ; ADR 0025 (plugins web), ADR 0038 (partage des composants avec les
     plugins)
   - dépend de : 24, 18c ; arbitrage de la spec par l'utilisateur
-  - spec proposée le 2026-11-14 (main `337fdae9`), **non validée** : REQ-021-32 (amendement
+  - spec proposée le 2026-11-14 (main `337fdae9`), **validée par l'utilisateur le 2026-12-11** (Q-021-31 (a), 32 (a), 33 (a), 34 (b), 35 (a)) : REQ-021-32 (amendement
     et acceptation proposés), W10 (design, tableau « Ce qui reste de la 007 » ; 007,
     `decisions.md` W10), design § « Déplacement appliqué depuis un arbre de plugin » (API
     `write.move`, contrôles du SDK, dialogue du motif du shell, envoi, plugin) ; questions
-    Q-021-31 à 35 (`decisions.md`, « Questions du 2026-11-14 »), à arbitrer. ADR 0038 et
+    Q-021-31 à 35 (`decisions.md`, « Questions du 2026-11-14 »), arbitrées. ADR 0038 et
     0025 non touchées (design, § « Versions »). Constat : le SDK 1.0 offre déjà aux plugins
     `write.quick`, `changesets.submit`, `drafts.submit` et `api` — « un plugin n'envoie pas
     de changeset » (18b) est une convention, pas un contrat (Q-021-33). Implémentation
-    découpée en 24fa à 24fd (24fe seulement si Q-021-33 (b)), toutes bloquées sur
-    l'arbitrage ; la `verify` ci-dessus y est répartie, la 24f se coche avec la dernière.
+    découpée en 24fa à 24fd (24fe sans objet : Q-021-33 (b) écartée) ; la `verify` ci-dessus y est répartie, la 24f se coche avec la dernière.
 - [ ] 24fa. Geste « appliquer maintenant » d'un déplacement dans le `TreeGrid` et le `Tree`
-  (Q-021-34, **bloquée** sur l'arbitrage de la 24f) : `MoveIntent.now` ; Ctrl+Entrée sur la
+  (Q-021-34, arbitrée le 2026-12-11) : `MoveIntent.now` ; Ctrl+Entrée sur la
   cible après Ctrl+X (au lieu de Ctrl+V), Ctrl+Entrée dans la liste de « Déplacer vers… » et
   son action « Appliquer maintenant » ; un dépôt au pointeur jamais `now` ; la région d'état
   dit « demandé, à appliquer maintenant » — verify : Vitest (`trees.test.ts` ou
@@ -6392,8 +6391,7 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     `TreeGrid.catalogue.ts` de `web/v2/ui` ; design 020 « Contrat de déplacement » (vers la
     ligne 1020) et ligne 21 de l'inventaire ; skill `kartenn-ui` (raccourcis, ligne
     `TreeGrid`)
-  - dépend de : arbitrage de la 24f (Q-021-34, Q-021-35)
-- [ ] 24fb. `write.move` du SDK (Q-021-31, 33 ; **bloquée** sur l'arbitrage de la 24f) :
+- [ ] 24fb. `write.move` du SDK (Q-021-31, 33 ; arbitrée le 2026-12-11) :
   contrôles dans l'ordre du design (activation de l'utilisateur, opération égale au
   changement de parent nommé par `PARENTS`, `canMove`, `<type>.approval.self`, hôte
   branché), `writeHost.onAsk` dans `@kartenn/sdk/host`, garde `expect` de la version lue,
@@ -6410,9 +6408,8 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     (`canMove`, `writeRight`), `src/api/parents.ts` (`PARENTS`) ; shell
     `views/edit/moves.ts` (`moved`, branche `now`, `versionOf`) ; tests voisins
     `sdk/test/draft-move.test.ts`, `sdk/test/write.test.ts`
-  - dépend de : arbitrage de la 24f (Q-021-31, 33)
 - [ ] 24fc. Dialogue du motif du shell pour un déplacement demandé par un plugin (Q-021-32,
-  **bloquée** sur l'arbitrage de la 24f) : branché par `writeHost.onAsk`, `Dialog` et
+  arbitrée le 2026-12-11) : branché par `writeHost.onAsk`, `Dialog` et
   `CommitForm` au calque `#k-layers`, phrase « <nœud> sous <cible> » d'après les lectures du
   shell, motif prérempli et requis, Entrée ou Ctrl+Entrée appliquent, Échap, la croix et
   « Annuler » rendent l'annulation, focus rendu à l'élément d'origine, un seul à la fois —
@@ -6424,7 +6421,7 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     `CommitForm`, `Dialog` de `web/v2/ui` ; catalogues `views/i18n/{fr,en}.json`
   - dépend de : 24fb
 - [ ] 24fd. Ctrl+Entrée sur un dépôt dans l'arbre de l'hébergement (REQ-021-32 amendée,
-  **bloquée** sur l'arbitrage de la 24f) : `onMove` d'une intention `now` par `write.move`,
+  arbitrée le 2026-12-11) : `onMove` d'une intention `now` par `write.move`,
   « en attente » du geste à l'issue, issues dites dans la région d'état (appliqué avec ses
   avertissements, proposé en revue avec sa raison et le lien du changeset, refus à sa place
   avec le code, annulé sans rien dire) ; sans `machines.approval.self`, au brouillon par
@@ -6441,15 +6438,6 @@ parcours les prouve ; `web/v2/shell/test/parity.test.ts` vérifie les titres cit
     parcours `web/v2/e2e/journeys/moves.spec.ts` (« the host of a machine », vers la ligne
     586)
   - dépend de : 24fa, 24fb, 24fc
-- [ ] 24fe. Écritures retirées du contrat public du SDK (seulement si Q-021-33 (b) est
-  retenue ; **bloquée** sur l'arbitrage de la 24f) : `write.quick`, `changesets.submit`,
-  `drafts.submit` et les méthodes d'écriture de `api` déplacés vers `@kartenn/sdk/host` ;
-  REQ-021-25 et design « API des plugins » amendés ; CHANGELOG — verify : test du contrat
-  public (`index.ts` sans ces entrées) ; `k-web2-check --base main` (le shell les importe
-  de `@kartenn/sdk/host`) ; aucun plugin de `web/v2/plugins` ne les emploie
-  - où : `web/v2/sdk/src/index.ts` (vers les lignes 114 à 143), `src/host.ts` ;
-    importeurs du shell (`views/edit/moves.ts`, `draft/`, `changesets/`)
-  - dépend de : arbitrage de la 24f (Q-021-33 (b), Q-021-35)
 - [x] 24g. Plage remplacée au brouillon marquée « en brouillon » par la Topographie
   (REQ-021-17, clause « valeur modifiée par le brouillon » ; reste de la 24) : une plage
   dont le brouillon actif porte le remplacement (`close` de la plage, puis `create_range`
