@@ -16,6 +16,12 @@ export interface Command {
   keywords?: string[];
   /** The permission without which the palette leaves it out (REQ-021-3). */
   permission?: string;
+  /**
+   * Whether it writes: the palette then passes it through the gate of writes
+   * (`writeGate`; REQ-021-29, Q-021-36) — in a frame under 1024 px its entry stays and
+   * says why instead of running; under `as_of` it is left out.
+   */
+  writes?: boolean;
   run: () => void | Promise<void>;
 }
 

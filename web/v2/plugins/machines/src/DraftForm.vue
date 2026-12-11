@@ -14,7 +14,7 @@
 import { ApiProblem, draft, type Operation } from "@kartenn/sdk";
 import { Button, Cluster, InlineAlert, Stack } from "@kartenn/ui";
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from "vue";
-import { useHosted, usePresent, useTexts } from "./host.ts";
+import { useHosted, useNarrow, usePresent, useTexts } from "./host.ts";
 import { linesOf } from "./problems.ts";
 
 const props = defineProps<{
@@ -33,6 +33,7 @@ const emit = defineEmits<{
 const t = useTexts();
 const { context } = useHosted();
 const present = usePresent();
+const narrow = useNarrow();
 const form = useTemplateRef<HTMLFormElement>("form");
 
 const allowed = computed(() => context.value.user.has(props.permission));
@@ -55,6 +56,15 @@ async function submit(): Promise<void> {
     said.value = "";
     await nextTick();
     said.value = `${t("form.needs")} ${props.permission}`;
+    return;
+  }
+  // The gate read when sending (the window may have narrowed since the form was drawn):
+  // nothing sent, the fields kept, the reason said as the button says it.
+  const held = narrow();
+  if (held) {
+    said.value = "";
+    await nextTick();
+    said.value = held;
     return;
   }
   said.value = "";
@@ -110,6 +120,7 @@ function changed(): void {
           type="submit"
           :loading="adding"
           :forbidden="allowed ? undefined : props.permission"
+          :reason="allowed ? narrow() : undefined"
           >{{ t("form.submit") }}</Button
         >
         <!-- There from the start, so that what it holds is said. -->

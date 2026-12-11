@@ -322,6 +322,49 @@ describe("the example plugin", () => {
     expect(closed).toHaveBeenCalledOnce();
   });
 
+  it("action: under 1024 px the button is refused with its reason, nothing is sent, what is typed is kept (task 021-21g)", async () => {
+    const posted: string[] = [];
+    mounted = mount("example-draft-address", {
+      object,
+      fetch: fakeFetch({
+        "GET /v1/prefixes/{id}": () => prefix(),
+        "GET /v1/drafts": () => ({ items: [] }) as never,
+        "POST /v1/drafts": ({ body }) => {
+          posted.push(JSON.stringify(body));
+          return created();
+        },
+      }),
+    });
+    const root = mounted.element.shadowRoot!;
+    await shadowText(mounted.element, "Add to the draft");
+    const input = root.querySelector("input")!;
+    const submit = root.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const NARROW = "Changes from 1024 px wide: widen the window to change it.";
+    expect(submit.hasAttribute("aria-disabled")).toBe(false);
+    // The form open and filled, then the window narrowed: the context says it.
+    input.value = "192.0.2.22";
+    try {
+      setContext({ width: "narrow" });
+      expect(submit.getAttribute("aria-disabled")).toBe("true");
+      expect(root.getElementById(submit.getAttribute("aria-describedby")!)?.textContent).toBe(
+        NARROW,
+      );
+      root.querySelector("form")!.requestSubmit();
+      await vi.waitFor(() => expect(root.querySelector("[role=status]")?.textContent).toBe(NARROW));
+      expect(posted).toEqual([]);
+      expect(input.value).toBe("192.0.2.22");
+      // Widened: offered again, and sent.
+      setContext({ width: "standard" });
+      expect(submit.hasAttribute("aria-disabled")).toBe(false);
+      expect(root.getElementById("k-example-address-narrow")?.hidden).toBe(true);
+      root.querySelector("form")!.requestSubmit();
+      await shadowText(mounted.element, "Operation added; the draft holds 1.");
+      expect(posted).toHaveLength(1);
+    } finally {
+      setContext({ width: "wide" });
+    }
+  });
+
   it("action: follows the language without losing what is typed", async () => {
     mounted = mount("example-draft-address", { object });
     const root = mounted.element.shadowRoot!;

@@ -4,9 +4,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import { queryClient, type Extension, type User } from "@kartenn/sdk";
-import { resetContext } from "@kartenn/sdk/host";
+import { resetContext, setContext } from "@kartenn/sdk/host";
 import { announcePlugin, mount, type Mounted } from "@kartenn/sdk/testing";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import en from "../public/i18n/en.json";
 import fr from "../public/i18n/fr.json";
 import manifest from "../public/manifest.json";
@@ -134,6 +135,33 @@ async function opened() {
   const ask = (parent: string | null) => press(element, `more:${parent ?? ""}`, "Enter");
   return { net, element, of, ask };
 }
+
+describe("the hosting tree under 1024 px (task 021-21g; REQ-021-29, Q-021-36)", () => {
+  afterEach(() => setContext({ width: "wide" }));
+
+  it("refuses « Move to… » while the context says a frame under 1024 px, and offers it again", async () => {
+    const { element } = await opened();
+    const button = () =>
+      [...element.querySelectorAll<HTMLElement>("button")].find((b) =>
+        b.textContent?.includes(en.hosting.moveTo),
+      )!;
+    // A node chosen: nothing of its own holds the button back.
+    const first = element.querySelector<HTMLElement>("[role=row][data-node] [data-column='']")!;
+    first.click();
+    await nextTick();
+    expect(button().getAttribute("aria-disabled")).not.toBe("true");
+    for (const width of ["narrow", "compact"] as const) {
+      setContext({ width });
+      await nextTick();
+      expect(button().getAttribute("aria-disabled")).toBe("true");
+    }
+    // The tree is still one whose parents are declared: its targets say why, each.
+    expect(element.querySelector("[role=treegrid]")).not.toBeNull();
+    setContext({ width: "standard" });
+    await nextTick();
+    expect(button().getAttribute("aria-disabled")).not.toBe("true");
+  });
+});
 
 describe("a page the hosting tree asks for, against the reads of an invalidation", () => {
   it("asks again, once that read is done, a page of the first level an invalidation's read cancelled", async () => {

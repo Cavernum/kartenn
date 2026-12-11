@@ -774,6 +774,87 @@ test("under 1024 px « Modifier » of a record and a cell of the tree say the wi
   await expect(modify).not.toHaveAttribute("aria-disabled", "true");
 });
 
+// A plugin under 1024 px (task 21g; REQ-021-29, Q-021-36): the width of the frame reaches
+// the plugin Machines by the context of the SDK. At 768 px, in its hosting tree, « Déplacer
+// vers… » says the width, reached and pressed at the keyboard it opens no dialog; a machine
+// cut and pasted on a cluster is refused with the width, nothing sent; at 1024 px the
+// button no longer says it. A machine and a cluster of its own, never moved.
+test("under 1024 px a move in the hosting tree of the plugin Machines says the width", async ({
+  page,
+  login,
+  browserName,
+}) => {
+  await login("alice");
+  const tag = `zz-narrow-host-${browserName}-${Date.now().toString(36)}`;
+  const entities = (await apiCall(page, "GET", `/v1/entities?slug=${DATA.entity}`)).body as {
+    items: { id: string }[];
+  };
+  const owner = { id: entities.items[0]!.id };
+  const created = await apiCall(page, "POST", "/v1/changesets?approval=self", {
+    motive: "end-to-end narrow hosting",
+    operations: [
+      { op: "create_site", local: 0, slug: `${tag}-s` },
+      {
+        op: "machines.create_machine",
+        name: `${tag}-m`,
+        kind: "virtual",
+        owner,
+        site: { local: 0 },
+      },
+      { op: "machines.create_cluster", slug: `${tag}-c`, owner },
+    ],
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && request.url().includes("/v1/")) writes.push(request.url());
+  });
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/x/machines/clusters");
+  await atRest(page);
+  await expect(page.locator("[data-width='narrow']")).toHaveCount(1);
+  const view = page.locator("machines-clusters");
+  const tree = view.getByRole("treegrid", { name: "Hébergement et clusters" });
+  const row = (label: string) =>
+    tree.locator("[role='row'][data-node]").filter({
+      has: page.locator(".k-tree-grid__label", { hasText: new RegExp(`^${label}$`) }),
+    });
+  await expect(row(`${tag}-m`)).toHaveAttribute("aria-level", "1");
+  const move = view.getByRole("button", { name: /^Déplacer vers/ });
+  await expect(move).toHaveAttribute("aria-disabled", "true");
+  await expect(move).toHaveAccessibleDescription(NARROW);
+  await expectAccessible(page);
+  // At the keyboard: reached, pressed, no dialog.
+  await tabTo(page, move);
+  await page.keyboard.press("Enter");
+  await expect(move).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The focus put on the machine once; cut, then pasted on the cluster: refused, said.
+  await row(`${tag}-m`).locator("[data-column='']").click();
+  await expect(move).toHaveAccessibleDescription(NARROW);
+  await page.keyboard.press("Control+x");
+  const keys = await tree
+    .locator("[role='row'][data-node]")
+    .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.node));
+  const delta =
+    keys.indexOf((await row(`${tag}-c`).getAttribute("data-node"))!) -
+    keys.indexOf((await row(`${tag}-m`).getAttribute("data-node"))!);
+  for (let i = 0; i < Math.abs(delta); i++) {
+    await page.keyboard.press(delta > 0 ? "ArrowDown" : "ArrowUp");
+  }
+  await expect(row(`${tag}-c`).locator("[data-column='']")).toBeFocused();
+  await page.keyboard.press("Control+v");
+  await expect(view.getByRole("status").filter({ hasText: NARROW })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expectAccessible(page);
+  expect(writes).toEqual([]);
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(page.locator("[data-width='standard']")).toHaveCount(1);
+  await expect(move).not.toHaveAccessibleDescription(NARROW);
+});
+
 // The guards of every journey (fixtures/journeys.ts and fixtures/index.ts): each must make
 // a journey fail.
 test.describe("guards of every journey", () => {

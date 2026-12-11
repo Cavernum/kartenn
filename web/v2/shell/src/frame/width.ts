@@ -1,5 +1,6 @@
 import { WIDTH_CLASSES, widthQuery, type WidthClass } from "@kartenn/ui";
-import { readonly, ref, type Ref } from "vue";
+import { setContext } from "@kartenn/sdk/host";
+import { readonly, ref, watch, type Ref } from "vue";
 
 // The width class of the frame (spec 020, « Adaptation à la largeur »), published for the
 // gate of writes (`time/index.ts`, `useWrites`; REQ-021-29, Q-021-12): the frame alone reads
@@ -8,6 +9,10 @@ import { readonly, ref, type Ref } from "vue";
 // a frame (a mock-up of the catalogue, a test), the class stays `wide`.
 
 const width = ref<WidthClass>("wide");
+
+// Published to the plugins beside the period (the context of the SDK; REQ-021-29, Q-021-36,
+// task 021-21g): each class the frame reads, as soon as it is read.
+watch(width, (now) => setContext({ width: now }), { flush: "sync" });
 
 /** The width class of the frame, reactive, read-only. */
 export const frameWidth: Readonly<Ref<WidthClass>> = readonly(width);

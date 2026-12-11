@@ -91,6 +91,7 @@ import {
   goToPeriod,
   probePath,
   refusalOnField,
+  refusalWords,
   timeOf,
   toPresent,
   useTime,
@@ -600,7 +601,15 @@ const commands = computed<PaletteEntry[]>(() => {
     ...hint(["?"]),
     run: () => (helpOpen.value = true),
   });
-  list.push(...pluginEntries(pluginCommands.value, (p) => session.value.rights.has(p)));
+  // A plugin's command that writes goes through the gate (task 021-21g): refused by the
+  // width, it says why in a toast instead of running.
+  list.push(
+    ...pluginEntries(pluginCommands.value, (p) => session.value.rights.has(p), {
+      writes: writes.value,
+      words: (gate) => refusalWords(gate, t),
+      say: (words) => toasts.show({ tone: "info", title: words }),
+    }),
+  );
   return list;
 });
 /** The `g` letter of each entry of the sidebar: the shell's, and those granted to plugins. */

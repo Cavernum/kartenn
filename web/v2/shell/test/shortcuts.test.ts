@@ -31,7 +31,8 @@ import {
   type ShellActions,
 } from "../src/shortcuts/shell.ts";
 import { offered, play, runnable, setViewAction, useViewAction } from "../src/shortcuts/view.ts";
-import { timeOf, writesOf } from "../src/time/index.ts";
+import { createShellI18n } from "../src/i18n/index.ts";
+import { refusalWords, timeOf, writesOf, type Writes } from "../src/time/index.ts";
 
 /** The gate of writes at the period of `query`, in a wide frame (what `play` and `runnable` take). */
 const writesAt = (query: Record<string, string>) => writesOf(timeOf(query), "wide");
@@ -650,11 +651,51 @@ describe("palette", () => {
       permission: "core.vlan_group.edit",
       run,
     };
-    expect(pluginEntries([command], (p) => READER.has(p))).toEqual([]);
-    const entries = pluginEntries([command], (p) => ADMIN.has(p));
+    const open = { writes: writesOf(timeOf({}), "wide"), words: () => null, say: () => {} };
+    expect(pluginEntries([command], (p) => READER.has(p), open)).toEqual([]);
+    const entries = pluginEntries([command], (p) => ADMIN.has(p), open);
     expect(entries.map((e) => e.label)).toEqual(["Créer un groupe de VLAN"]);
     entries[0]!.run();
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes a plugin's command that writes through the gate of writes (task 021-21g)", () => {
+    const { t } = createShellI18n("fr").global;
+    const write = vi.fn();
+    const read = vi.fn();
+    const commands = [
+      { id: "machines.create", label: () => "Créer une machine", writes: true, run: write },
+      { id: "machines.find", label: () => "Chercher une interface", run: read },
+    ];
+    const said: string[] = [];
+    const entriesAt = (writes: Writes) =>
+      pluginEntries(commands, () => true, {
+        writes,
+        words: (gate) => refusalWords(gate, t),
+        say: (words) => said.push(words),
+      });
+    const run = (entries: PaletteEntry[]) => entries.forEach((e) => e.run());
+
+    // From 1024 px, at the present or under `valid_at` alone: both run.
+    for (const time of [timeOf({}), timeOf({ valid_at: "2026-01-01T00:00:00Z" })]) {
+      run(entriesAt(writesOf(time, "standard")));
+    }
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(said).toEqual([]);
+
+    // Under 1024 px: the entry stays, its run says why, the command is not called.
+    for (const width of ["narrow", "compact"] as const) {
+      const entries = entriesAt(writesOf(timeOf({}), width));
+      expect(entries.map((e) => e.id)).toEqual(["plugin:machines.create", "plugin:machines.find"]);
+      run(entries);
+    }
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(said).toEqual([t("edit.why.narrow"), t("edit.why.narrow")]);
+
+    // Under `as_of`, at any width: left out, as « Créer » and « Modifier » of the shell.
+    const past = entriesAt(writesOf(timeOf({ as_of: "2026-06-30T12:00:00Z" }), "narrow"));
+    expect(past.map((e) => e.id)).toEqual(["plugin:machines.find"]);
   });
 });
 

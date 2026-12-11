@@ -32,7 +32,7 @@ import {
 } from "@kartenn/ui";
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useList } from "./data.ts";
-import { useClose, useHosted, usePresent, useTexts } from "./host.ts";
+import { useClose, useHosted, useNarrow, usePresent, useTexts } from "./host.ts";
 import { linesOf } from "./problems.ts";
 import type { Interface, Machine } from "./reads.ts";
 import RetryAlert from "./RetryAlert.vue";
@@ -50,6 +50,7 @@ const SEARCH_MAX = 100;
 const t = useTexts();
 const { context, queryClient } = useHosted();
 const present = usePresent();
+const narrow = useNarrow();
 const close = useClose();
 const form = useTemplateRef<HTMLFormElement>("form");
 
@@ -161,6 +162,15 @@ async function submit(): Promise<void> {
     said.value = `${t("form.needs")} ${PERMISSION}`;
     return;
   }
+  // The gate read when sending (the window may have narrowed since the dialog opened):
+  // nothing sent, the fields kept, the reason said as the button says it.
+  const held = narrow();
+  if (held) {
+    said.value = "";
+    await nextTick();
+    said.value = held;
+    return;
+  }
   said.value = "";
   refusal.value = null;
   const required = t("form.required");
@@ -264,6 +274,7 @@ function refused(problem: unknown): void {
           type="submit"
           :loading="adding"
           :forbidden="allowed ? undefined : PERMISSION"
+          :reason="allowed ? narrow() : undefined"
           >{{ t("form.submit") }}</Button
         >
         <Button @click="close">{{ t("action.close") }}</Button>

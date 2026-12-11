@@ -21,7 +21,8 @@
     "adding": "Adding to the draft…",
     "needs": "Needs the permission",
     "required": "Required field.",
-    "dated": "The draft takes operations at the present only."
+    "dated": "The draft takes operations at the present only.",
+    "narrow": "Changes from 1024 px wide: widen the window to change it."
   },
   "machines": {
     "title": "Machines",

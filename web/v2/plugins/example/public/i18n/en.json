@@ -29,6 +29,7 @@
     "submit": "Add to the draft",
     "added": "Operation added; the draft holds {n}.",
     "failed": "Cannot add",
+    "narrow": "Changes from 1024 px wide: widen the window to change it.",
     "close": "Close"
   },
   "widget": {

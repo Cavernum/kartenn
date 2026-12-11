@@ -616,3 +616,20 @@ clavier et « Déplacer vers… », un dépôt au pointeur toujours au brouillon
     jour où shell et plugins se livrent séparément ; à refaire à chaque ajout.
   - (c) `2.0.0` : seulement si Q-021-33 (b) retire des écritures du contrat (rupture).
   - Recommandation : (a).
+
+## Arbitrages du 2026-12-11 (utilisateur, en cours d'implémentation)
+
+- **Q-021-36 — Édition dès 1024 px, plugins** (021-21g, REQ-021-29, complète Q-021-12) :
+  constat de la 21c, la porte d'écriture du shell (`writesOf`, `useWrites`) ne lisait la
+  largeur du cadre que pour les surfaces du shell ; un plugin ne recevait que la période
+  (`context.time`), si bien que ses écritures et ses commandes de palette restaient
+  offertes sous 1024 px. Options pesées : la largeur du cadre publiée dans le contexte du
+  SDK à côté de la période, écritures et commandes des plugins par la porte du shell ; la
+  porte du shell seule, sans largeur publiée (le plugin ne saurait ni dire pourquoi son
+  écriture est refusée, ni la refuser dans sa vue) ; les plugins exemptés de REQ-021-29.
+  Retenu (utilisateur, 2026-12-11) : la largeur publiée dans le contexte, et la porte du
+  shell pour les écritures et les commandes de palette des plugins, motif `narrow`. Le
+  contrat est écrit au design (« API des plugins », « Contexte et porte d'écriture ») :
+  `context.width`, `writeGate`, `Command.writes`. Le SDK reste en 1.0.0 (Q-021-14 : aucune
+  compatibilité avant le gel, Q-021-35). La 24f (Q-021-31 à 35, `write.move`) n'en dépend
+  pas.

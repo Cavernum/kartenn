@@ -22,6 +22,7 @@ import {
   queryClient,
   reads,
   stats,
+  writeGate,
   type components,
   type ObjectRef,
   type PluginHandle,
@@ -398,11 +399,34 @@ class Usage extends ExampleElement {
 class DraftAddress extends ExampleElement {
   /** The texts of the form and their keys: set again in another language, in place. */
   private readonly texts: [Node, string][] = [];
+  /** The button that sends and the reason it is refused for, once drawn. */
+  private gate: { submit: HTMLButtonElement; reason: HTMLElement } | null = null;
 
   protected render(): void {
     // Drawn once, then relabelled: a change of language leaves what is typed alone.
     this.show("form", () => this.form());
     for (const [node, key] of this.texts) node.textContent = t(key);
+    this.regate();
+  }
+
+  /**
+   * The gate of writes of the shell, read of the context at each of its changes (the width
+   * of the frame beside the period; REQ-021-29, Q-021-36): under 1024 px the button stays,
+   * focusable, refused with its reason; what is typed is kept.
+   */
+  private regate(): void {
+    if (!this.gate) return;
+    const { submit, reason } = this.gate;
+    const narrow = writeGate(context.get()).refused === "narrow";
+    reason.hidden = !narrow;
+    reason.textContent = narrow ? t("action.narrow") : "";
+    if (narrow) {
+      submit.setAttribute("aria-disabled", "true");
+      submit.setAttribute("aria-describedby", reason.id);
+    } else {
+      submit.removeAttribute("aria-disabled");
+      submit.removeAttribute("aria-describedby");
+    }
   }
 
   private form(): Node[] {
@@ -449,9 +473,14 @@ class DraftAddress extends ExampleElement {
     );
     const actions = el("div", undefined, "k-example-actions");
     actions.append(submit, close);
+    // Why the button is refused, when it is: its description, in sight under it.
+    const reason = el("p", undefined, "k-form-field__hint");
+    reason.id = "k-example-address-narrow";
+    reason.hidden = true;
+    this.gate = { submit, reason };
     const form = el("form", undefined, "k-stack");
     form.dataset["kGap"] = "4";
-    form.append(field, said, failed, actions);
+    form.append(field, said, failed, actions, reason);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       void this.add(input, submit, said, failed);
@@ -468,6 +497,14 @@ class DraftAddress extends ExampleElement {
     const object = this.object;
     const address = input.value.trim();
     if (!object || !address || submit.getAttribute("aria-busy") === "true") return;
+    // The gate read again when sending (the window may have narrowed since the form was
+    // drawn): nothing sent, the address kept, the reason said — Enter in the field too.
+    if (writeGate(context.get()).refused === "narrow") {
+      said.textContent = "";
+      await Promise.resolve();
+      said.textContent = t("action.narrow");
+      return;
+    }
     submit.setAttribute("aria-busy", "true");
     said.textContent = "";
     failed.replaceChildren();

@@ -347,6 +347,53 @@ describe("the machines plugin", () => {
       expect(closed).toHaveBeenCalledOnce();
     });
 
+    it("action: under 1024 px refuses the send of a dialog filled before the window narrowed (task 021-21g)", async () => {
+      const posted: unknown[] = [];
+      mounted = mount("machines-attach", {
+        object: address,
+        context: { locale: "en", user: user() },
+        fetch: fakeFetch({
+          "GET /v1/machines": () => page([machine()]),
+          "GET /v1/interfaces": () => page([iface()]),
+          "GET /v1/drafts": () => page([]),
+          "POST /v1/drafts": ({ body }) => {
+            posted.push(body);
+            return created();
+          },
+        }),
+      });
+      const element = mounted.element;
+      await chooseMachine(element, "srv", "srv-a");
+      await lightText(element, "eth0");
+      const form = element.querySelector("form")!;
+      const submit = buttonOf(element, "Add to the draft");
+      expect(submit.hasAttribute("aria-disabled")).toBe(false);
+      try {
+        setContext({ width: "narrow" });
+        await vi.waitFor(() => expect(submit.getAttribute("aria-disabled")).toBe("true"));
+        expect(
+          document.getElementById(submit.getAttribute("aria-describedby") ?? "")?.textContent,
+        ).toContain(en.form.narrow);
+        // The form stays, its machine chosen; sent anyway: the width said, nothing sent.
+        expect(element.querySelector("form")).toBe(form);
+        form.requestSubmit();
+        await vi.waitFor(() =>
+          // The form's own status, after the one of its combobox.
+          expect([...form.querySelectorAll("[role=status]")].at(-1)?.textContent).toBe(
+            en.form.narrow,
+          ),
+        );
+        expect(posted).toEqual([]);
+        setContext({ width: "standard" });
+        await vi.waitFor(() => expect(submit.hasAttribute("aria-disabled")).toBe(false));
+        form.requestSubmit();
+        await lightText(element, "Operation added; the draft holds 1.");
+        expect(posted).toHaveLength(1);
+      } finally {
+        setContext({ width: "wide" });
+      }
+    });
+
     it("action: stops reading the interfaces at a page refused, read again by « Retry » only", async () => {
       const second: string[] = [];
       let refused = true;
