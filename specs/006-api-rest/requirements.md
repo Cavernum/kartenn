@@ -543,6 +543,41 @@ Acceptation :
   à slug) ; une valeur à plusieurs références, un tableau de tels résumés.
 - Pour un objet illisible par l'appelant : `{id}` seul, identique pour un objet inconnu
   ou absent aux dates de la lecture ; `label`, `slug` et `href` sont omis ensemble.
+
+#### REQ-006-43 — Opérations rendues d'un changeset
+*Spec à valider par l'utilisateur (arbitrage du 2026-12-11, H24, option C ; tâche
+006-33g3b). Non implémentée.*
+
+Quand kartenn rend les opérations d'un changeset (lecture d'un changeset, opérations de
+l'inverse d'une annulation simulée), kartenn doit rendre chacune telle que son auteur l'a
+écrite, à son rang, ses références à des objets du référentiel résumées (REQ-006-42).
+
+Si l'appelant ne lit pas l'un des objets du référentiel qu'une opération touche, ou s'il
+n'a pas le droit de lire l'administration des droits pour une opération des droits, alors
+kartenn doit rendre cette opération masquée : à son rang, `{"masked": true}` et rien de
+ce que l'auteur a écrit (ni son nom, ni genre, ni identifiant, ni clé, ni valeur).
+
+Si l'objet qu'une opération touche est inconnu ou absent aux dates lues, alors kartenn
+doit la rendre masquée, à l'identique d'une opération dont l'objet est illisible.
+
+kartenn doit juger la lisibilité selon les droits que l'appelant tient au moment de la
+réponse, auteur du changeset compris. [H24, REQ-005-21, REQ-006-15]
+
+Les corps des requêtes ne changent pas : kartenn doit refuser (400) une opération
+soumise qui porte un résumé ou `masked`. [REQ-006-12]
+
+Acceptation :
+- Un changeset ferme un préfixe du domaine A et renomme une entité. Un lecteur des
+  changesets dont les droits de lecture sont limités au domaine A reçoit la fermeture
+  avec `id: {id, label, href}` et, au rang du renommage, `{"masked": true}` ; le nombre
+  d'opérations est celui du changeset.
+- Le préfixe effacé, ce lecteur reçoit pour la fermeture les octets qu'un lecteur sans
+  aucun droit sur le domaine A recevait avant.
+- Une violation qui désigne une opération par son rang (`/operations/1`) désigne le
+  même rang dans la liste rendue, masquée ou non.
+- Une affectation d'une propriété sensible lisible sans `prop.<clé>.read` garde `op`,
+  `values: null` et `masked: true` (REQ-005-21) : elle se distingue d'une opération
+  masquée par son membre `op`.
 - L'ETag composite (H19) change quand la clé naturelle d'un objet lié change.
 
 ## Non-objectifs

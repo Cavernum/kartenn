@@ -33,6 +33,9 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
 - H23 lectures par fenêtre : propriétés par lots, filtre `id`, résumé complet de toute
   référence, `{id, label, href}` (et `slug` là où il existe), `{id}` seul pour un lié
   illisible.
+- H24 opérations rendues : une opération d'un changeset qui touche un objet illisible
+  par le lecteur est servie masquée (`{"masked": true}`), les autres telles qu'écrites,
+  références résumées ; schéma de réponse distinct de celui des requêtes (à valider).
 
 ## H1 — Périmètre
 - Décision : **conventions transverses et toute la surface existante** : erreurs,
@@ -574,6 +577,29 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   33a). Rejeté : un membre par part de la clé composée (`domain` et `value`, groupe et
   `vid`), qui varierait d'un type à l'autre et dirait le lié du lié. Décidé par :
   l'utilisateur (2026-11-15) ; compositions : Claude.
+
+## H24 — Opérations rendues d'un changeset (ajoute REQ-006-43 ; précise H23 ; 006-33g3b)
+- Constat (2026-12-11, tâche 006-33g3) : un changeset lu sert ses opérations telles
+  qu'écrites, sous le schéma des requêtes, à tout titulaire de `core.changeset.read`,
+  permission globale. Une opération dit elle-même le genre de l'objet qu'elle vise
+  (`close.kind`, `rename.kind`, le nom `create_prefix`) et les clés que son auteur a
+  écrites (`rename.slug`, le CIDR d'un `create_prefix`, le slug d'un `create_entity`) :
+  résumer ses références (H23) ne retire rien de cela à un lecteur qui ne lit pas l'objet.
+  Le genre d'un objet illisible est déjà tenu pour une fuite (clôtures par cascade,
+  arbitrage du 2026-11-16).
+- Décision : **option C, une opération qui touche un objet illisible par le lecteur est
+  servie masquée** (`{"masked": true}` à son rang, rien d'autre) ; les autres sont
+  servies telles qu'écrites, leurs références résumées. La réponse prend un schéma
+  distinct de celui des requêtes, qui ne change pas.
+- Pourquoi : c'est la seule option qui ferme la fuite des genres et des clés écrites ; le
+  rang gardé laisse valides le compte des opérations et les pointeurs des violations.
+- Rejeté : A, exempter les opérations des résumés comme les corps d'un flux (aucun
+  changement de contrat, mais genres et clés restent lus par tout lecteur des
+  changesets) ; B, résumer les seules références (change le contrat et rompt
+  l'aller-retour lecture puis soumission, sans fermer la fuite).
+- Décidé par : l'utilisateur (2026-12-11), arbitrage rapporté par la session principale ;
+  forme du contrat et règles par famille d'opérations : Claude, **à valider par
+  l'utilisateur** (design 006 « Opérations rendues », questions Q-H24-1 à Q-H24-6).
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,

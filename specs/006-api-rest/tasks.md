@@ -1468,6 +1468,65 @@ routeur complet, sauf mention « vrai TCP ».
       `unsupported` (antérieur à la tâche, à arbitrer) ; `conflicts` du 409
       `undo-conflict` nomme `{kind, id}` d'objets que l'appelant ne lit peut-être pas
       (hors de la garde, corps d'un problème ; à verser à la 33g5).
+    - [ ] 33g3b. Opérations rendues (`Ref`, `Operation`) : une opération qui touche un
+      objet illisible par le lecteur est servie masquée, les autres telles qu'écrites,
+      références résumées (REQ-006-43, H24 ; découpée en 33g3b1 à 33g3b4). **Spec à
+      valider par l'utilisateur** : rien ne se lance avant sa validation et les réponses
+      à Q-H24-1 à Q-H24-6 (design 006 « Opérations rendues »).
+      - arbitrage de l'utilisateur (2026-12-11, rapporté par la session principale) :
+        option C. Écartées : A, exempter les opérations comme les corps d'un flux (aucun
+        coût de contrat, genres et clés écrites restent lus de tout titulaire de
+        `core.changeset.read`) ; B, résumer les seules références (schéma de réponse
+        distinct, aller-retour rompu, `ChangesetView` et les deux SDK touchés, sans
+        fermer la fuite).
+      - dépend de : validation de la spec ; 33g2 (`Summaries::or_closed`)
+      - [ ] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
+        objets visés et de placement, les objets cités, la chaîne des `local` — verify :
+        `k-check -p kartenn-rest rendered` (table : une opération de chaque variante
+        d'`Operation`, aucune sans famille ; chaînes de `local`)
+        - où : nouveau `crates/kartenn-rest/src/rendered.rs` (déclaré dans `lib.rs`) ;
+          `kartenn-service/src/operations.rs` (`Operation`, ≈ 521) ; modèle :
+          `rest/src/cycle.rs` `operations` (`carried`) ; échantillons de
+          `rest/src/operation.rs` (`samples`, ≈ 1640) ; design 006 « Opérations
+          rendues », familles 1 à 6
+      - [ ] 33g3b2. Lisibilité d'une opération : objets existants (aux dates lues, puis
+        là où ils vivaient), créations d'un changeset non appliqué jugées sur leur
+        placement, opérations des droits sous `core.rbac.read` — verify :
+        `k-check -p kartenn-rest rendered` (appelants à portée d'un domaine : création
+        en attente lisible dans le sien, masquée dans l'autre ; objet fermé depuis)
+        - où : `rest/src/rendered.rs`, `summary.rs` (`Summaries::read`, `or_closed`,
+          `readable_placed`), `rest/src/rights.rs` (≈ 79, `core.rbac.read`),
+          l'autorisateur (`kartenn-service/src/authz.rs`, `PgAuthorizer::visibility`) ;
+          Q-H24-2, 3, 5
+        - dépend de : 33g3b1
+      - [ ] 33g3b3. Rendu et contrat : `operations` d'un changeset lu et de l'inverse
+        simulé rendues (résumés, `{"masked": true}`), composants `RenderedOperation`,
+        `RenderedRef`, `MaskedOperation` dérivés du schéma des requêtes, exemptions
+        `Ref {id}` et `Operation *` retirées de `UNSUMMARISED`, contrat, `schema.d.ts`
+        des deux SDK et instantané du client Python régénérés — verify :
+        `k-check -p kartenn-rest operations no_response_names contract` (deux
+        appelants : opération lisible résumée, illisible masquée au même rang ; l'objet
+        effacé, mêmes octets et en-têtes que l'aveugle ; affectation sensible inchangée ;
+        une opération lue resoumise → 400)
+        - où : `rest/src/cycle.rs` (`operations` ≈ 414, `ChangesetDto.operations`,
+          `UndoMembers.operations`, `undo`), `rest/src/operation.rs` (schéma
+          d'`OperationDto`, ≈ 600), `rest/src/openapi` ; `rest/tests/it/contract.rs`
+          (`UNSUMMARISED`) ; `specs/006-api-rest/openapi-v1.json`,
+          `web/sdk` et `web/v2/sdk` (`node scripts/gen.mjs`),
+          `clients/python/kartenn/tests/snapshots/catalog-openapi-v1.json` ; test voisin
+          `rest/tests/it/cycle.rs`
+          `the_diff_leaves_alike_an_unreadable_target_and_an_unknown_one`
+        - dépend de : 33g3b2 ; Q-H24-1, 4
+      - [ ] 33g3b4. Shell : `ChangesetView` montre une opération masquée à son rang
+        (« Opération illisible pour vous »), les références résumées par leur libellé ;
+        `typeOfOperation` rend `null` pour une opération masquée — verify :
+        `k-web2-check --base main` (Vitest `shell/test/changesets.test.ts` ; captures
+        du changeset)
+        - où : `web/v2/shell/src/changesets/ChangesetView.vue` (≈ 308, 535),
+          `model.ts` (`typeOfOperation`, `lacking`), chaînes `changesets.*` de l'i18n du
+          shell ; `web/v2/sdk` (types `Operation` des écritures et `RenderedOperation`
+          des lectures)
+        - dépend de : 33g3b3
   - [ ] 33g4. Placements et sections : `Placement` (simulation, objet et parents avant et
     après) et `SectionRowDto.object` (sections des modules, simulation et
     `?section=`) — verify : `k-check -p kartenn-rest placements diff_sections`

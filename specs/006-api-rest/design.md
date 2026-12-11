@@ -203,6 +203,91 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
     `Location` et `Link` vers le nouveau changeset, plus `undoes` et `unsupported`
     (`[{kind, id}]`, ce qui n'est pas annulé) dans le corps ; `?simulate=true` → 200,
     la réponse de simulation plus les `operations` de l'inverse, rien d'écrit.
+- **Opérations rendues (H24, REQ-006-43, tâche 006-33g3b ; spec à valider par
+  l'utilisateur, non implémentée)** :
+  - schéma de réponse : `ChangesetDto.operations` et `operations` d'une annulation
+    simulée quittent le composant `Operation` (qui reste celui des requêtes, inchangé,
+    champs inconnus refusés) pour `RenderedOperation` : `oneOf` des variantes de
+    `Operation`, où chaque `Ref` devient `RenderedRef` (`Summary` | `{local}`) et chaque
+    identifiant nu d'un objet du référentiel un `Summary` (`set_approval_policy.domains`,
+    les objets de `BindingScope`), plus la variante `MaskedOperation`. Le schéma est
+    dérivé de celui des requêtes à la génération du contrat (une table des membres qui
+    nomment un objet, par opération), non recopié à la main : une opération ajoutée aux
+    requêtes l'est aux réponses, et un test compare les deux listes de variantes. Les
+    identifiants nus qui restent (`expected`, une version ; `account`, `identity`,
+    `secret`, `unbind.id`, `remove_member.id`, des lignes des droits ; `restore.before`)
+    sont exemptés un à un dans `UNSUMMARISED`, avec leur raison ; les exemptions
+    `Ref {id}` et `Operation *` disparaissent ;
+  - forme masquée : `{"masked": true}`, sans `op` ni aucun autre membre, au rang de
+    l'opération (les pointeurs `/operations/n` des violations restent justes). Le
+    masquage d'une valeur sensible (REQ-005-21) ne change pas et garde `op` ; un client
+    distingue les deux par la présence de `op` ;
+  - ce qu'une opération touche, par famille (elle est masquée dès qu'un seul de ces
+    objets est illisible, inconnu ou absent ; `within` suit l'opération qu'il porte) :
+    1. sur un objet existant du noyau ou d'un module (`close`, `rename`, `restore`,
+       `expect`, `update_*`, `move_*`, `bind_external`, affectations de propriétés,
+       opérations des modules) : l'objet visé et les objets où elle le place (`domain`,
+       `parent`, `group`, `owner`, ancre) ; lus aux dates de la lecture, un objet fermé
+       depuis jugé là où il vivait (`Summaries::or_closed`, comme le différentiel,
+       33g2) ;
+    2. création (`create_*`) : l'objet créé. Changeset appliqué : l'objet lui-même,
+       comme en 1. Changeset en attente, rejeté, retiré, expiré ou simulé : l'objet
+       n'existe pas, la lisibilité est celle qu'il aurait, la permission
+       `<type>.read` de l'appelant sur le placement que l'opération nomme (domaine d'un
+       préfixe, parent d'une entité, groupe d'un VLAN), ou globale pour un objet sans
+       placement (domaine, entité racine) ;
+    3. par référence locale (`{"local": n}`, cible ou placement) : lisible si
+       l'opération qui crée `n` l'est ; la chaîne se suit jusqu'à un objet existant ;
+    4. objets cités sans être écrits (valeur d'une propriété de type `ref`, `scope`
+       d'une liaison, `domains` d'une politique, `entity` d'un rattachement) : résumés
+       selon REQ-006-42 (`{id}` si illisibles), sans masquer l'opération ;
+    5. propriétés (`declare_property`, valeurs de liste, sensibilité, obligations,
+       valeur attendue) : une déclaration se lit sans droit
+       (`GET /v1/property-declarations`), ces opérations ne sont jamais masquées ; une
+       `property` reste `{id}` (une déclaration n'a pas de résumé) ;
+    6. droits (rôles, liaisons, groupes, membres, rattachements, politiques
+       d'approbation, comptes de service, secrets, état d'une identité) : aucun objet du
+       référentiel visé ; lisibles avec `core.rbac.read`, masquées sans ;
+  - lisibilité au moment de la réponse, pour tout appelant, auteur compris (comme le
+    rejeu, REQ-006-15) : un droit retiré depuis masque ce que l'auteur a écrit ;
+  - annulation simulée : les `operations` de l'inverse suivent la même règle (l'inverse
+    est soumis sous `….edit`, qui ne donne pas la lecture) ;
+  - conséquences pour les clients : des opérations lues ne se resoumettent plus telles
+    quelles (un résumé est refusé en entrée, une opération masquée ne se reconstruit
+    pas) ; `ChangesetView` (`web/v2/shell/src/changesets/`) montre une ligne « Opération
+    illisible pour vous » à son rang, et `typeOfOperation` (`model.ts`) rend `null` pour
+    elle, comme déjà pour une opération des droits ou d'un module (le serveur seul sait
+    ce qu'elle demande) ; les deux SDK (`web/sdk`, `web/v2/sdk`) régénèrent
+    `schema.d.ts` et gardent le type `Operation` pour les écritures, `RenderedOperation`
+    pour les lectures ; le client Python ne lit les opérations qu'en dictionnaires, seul
+    son instantané du contrat change ;
+  - questions ouvertes (à trancher avant l'implémentation) :
+    - Q-H24-1, forme masquée. (a) `{"masked": true}` seul (proposé) ; (b) garder `op`
+      (`{"op": "close", "masked": true}`) : l'écran dit ce qui se fait et quelle
+      permission manque, mais `create_prefix` ou `close_role` disent le genre, la fuite
+      que H24 ferme ; coût égal.
+    - Q-H24-2, l'auteur. (a) jugé comme tout lecteur, au moment de la réponse
+      (proposé) ; (b) l'auteur lit toujours ses opérations : plus simple à comprendre,
+      mais un droit retiré laisse lire, à rebours de REQ-006-15.
+    - Q-H24-3, l'approbateur. Qui tient `….apply` sans `….read` sur un objet valide un
+      changeset dont il ne lit pas l'opération. (a) rien de plus, la lecture seule
+      démasque (proposé) ; (b) `apply` ou `approval.self` démasquent aussi : une
+      seconde règle de lisibilité, propre aux changesets, à écrire dans la 005.
+    - Q-H24-4, objets cités (famille 4). (a) résumés sans masquer (proposé) ; (b) une
+      opération qui cite un objet illisible est masquée aussi : plus strict, mais une
+      affectation lisible disparaît pour une seule valeur de référence illisible.
+    - Q-H24-5, créations d'un changeset non appliqué (famille 2). (a) juger sur le
+      placement (proposé) : demande à l'autorisateur « l'appelant lirait-il un `<type>`
+      placé ici », ce que la vérification des écritures fait déjà pour `edit` ; à
+      vérifier aussi que le journal garde l'identifiant créé par chaque `local` d'un
+      changeset appliqué ; (b) toujours masquer une création non appliquée sans la
+      lecture globale du type : simple, mais un éditeur à portée ne relit pas sa propre
+      proposition.
+    - Q-H24-6, hors du changeset lu. Les brouillons (`GET /v1/drafts/{id}`,
+      `DraftOperations`) servent les opérations écrites à leur seul auteur : (a) les
+      laisser telles qu'écrites, corps que l'auteur réédite et resoumet (proposé) ;
+      (b) même règle. Le 409 `undo-conflict` (`conflicts` `[{kind, id, …}]`) et le
+      titre d'un changeset dans la liste (`motive`) ne sont pas couverts ici (33g5).
 - **Droits (arbitrage du 2026-10-19, 006-18)** :
   - lecture : rôles, liaisons, rattachements, comptes de service et identités exigent
     `core.rbac.read`, nouvelle permission du catalogue 005, globale uniquement
