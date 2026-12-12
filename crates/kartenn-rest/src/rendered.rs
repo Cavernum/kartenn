@@ -11,12 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kartenn_service::module::OperationType;
 use kartenn_service::operations::{
-    BindingScope, DeclarationInput, ModuleOperation, ObjectKind, ObligationInput, Operation,
-    RawInput, Ref,
+    BindingScope, DeclarationInput, ObjectKind, ObligationInput, Operation, RawInput, Ref,
 };
-use serde_json::{Map, Value};
 use uuid::Uuid;
 
 /// The family of an operation: what its readability is judged on. The families 3 (a
@@ -35,9 +32,12 @@ pub(crate) enum Family {
     /// Family 6: administration of the rights, no object of the referential written;
     /// read with `core.rbac.read`.
     Rights,
-    /// An operation of a module the build does not have: nothing says what it touches,
-    /// it is masked for everyone.
-    Unknown,
+    /// An operation of a module (the VLANs of the core included) whose members that name
+    /// an object are not declared (Q-H24-8): nothing says what it touches, it is masked
+    /// for everyone. Its body is never read by its shape: a target named by a text key or
+    /// by a bare identifier would leave it in clear. Every operation of a module until
+    /// the modules declare their members (task 006-33g3b1b).
+    Undeclared,
 }
 
 /// What an operation touches. An operation is masked as soon as one object of `target`
@@ -47,15 +47,17 @@ pub(crate) enum Family {
 pub(crate) struct Touched {
     /// Its family.
     pub(crate) family: Family,
-    /// The `local` under which it names what it creates.
+    /// The `local` under which it names what it creates ([`Operation::defines`]), an
+    /// undeclared operation of a module included: what refers to it is masked with it.
     pub(crate) defines: Option<u32>,
-    /// The kind of the object of the referential it creates (family 2).
+    /// The kind of the object of the referential it creates (family 2). Not
+    /// [`Operation::created_kind`]: a declaration and a value of a list, which it names,
+    /// are no objects of the referential (family 5, `None` here), and the object of an
+    /// operation of a module, which it does not know, is not declared yet.
     pub(crate) creates: Option<ObjectKind>,
-    /// The existing object it writes. For an operation of a module, its member `id`.
+    /// The existing object it writes.
     pub(crate) target: Option<Ref>,
-    /// The objects it places its object in (`domain`, `parent`, `group`, `owner`,
-    /// anchor). For an operation of a module, every other reference of its body: its
-    /// members are the module's, none is known to be merely cited.
+    /// The objects it places its object in (`domain`, `parent`).
     pub(crate) placement: Vec<Ref>,
     /// The objects it cites without writing them (family 4): the scope of a binding or of
     /// an obligation, the domains and scopes of a policy, the entity of an attachment, a
@@ -99,17 +101,11 @@ impl Touched {
         }
     }
 
-    fn creation(kind: ObjectKind, local: Option<u32>) -> Self {
+    fn creation(kind: ObjectKind) -> Self {
         Self {
-            defines: local,
             creates: Some(kind),
             ..Self::of(Family::Creation)
         }
-    }
-
-    fn defining(mut self, local: Option<u32>) -> Self {
-        self.defines = local;
-        self
     }
 
     fn placed(mut self, places: impl IntoIterator<Item = Ref>) -> Self {
@@ -134,32 +130,34 @@ impl Touched {
     }
 }
 
-/// The operation `name` of the module `module`, if the build has it
-/// (`ModuleRegistry::operation_type`).
-pub(crate) type Types<'a> = dyn Fn(&str, &str) -> Option<&'static OperationType> + 'a;
-
 /// What `operation` touches. `within` follows the operation it carries.
-pub(crate) fn touched(operation: &Operation, types: &Types<'_>) -> Touched {
-    match operation {
-        Operation::Within { operation, .. } => touched(operation, types),
-        Operation::Module(operation) => module(operation, types),
+pub(crate) fn touched(operation: &Operation) -> Touched {
+    Touched {
+        defines: operation.defines(),
+        ..written(operation)
+    }
+}
 
-        Operation::CreateDomain { local, .. } => Touched::creation(ObjectKind::Domain, *local),
-        Operation::CreatePrefix { local, domain, .. } => {
-            Touched::creation(ObjectKind::Prefix, *local).placed([*domain])
+/// What `operation` touches, its `local` apart.
+fn written(operation: &Operation) -> Touched {
+    match operation {
+        Operation::Within { operation, .. } => written(operation),
+        Operation::Module(_) => Touched::of(Family::Undeclared),
+
+        Operation::CreateDomain { .. } => Touched::creation(ObjectKind::Domain),
+        Operation::CreatePrefix { domain, .. } => {
+            Touched::creation(ObjectKind::Prefix).placed([*domain])
         }
-        Operation::CreateRange { local, domain, .. } => {
-            Touched::creation(ObjectKind::Range, *local).placed([*domain])
+        Operation::CreateRange { domain, .. } => {
+            Touched::creation(ObjectKind::Range).placed([*domain])
         }
-        Operation::CreateAddress { local, domain, .. } => {
-            Touched::creation(ObjectKind::Address, *local).placed([*domain])
+        Operation::CreateAddress { domain, .. } => {
+            Touched::creation(ObjectKind::Address).placed([*domain])
         }
-        Operation::CreateEntity { local, parent, .. } => {
-            Touched::creation(ObjectKind::Entity, *local).placed(*parent)
+        Operation::CreateEntity { parent, .. } => {
+            Touched::creation(ObjectKind::Entity).placed(*parent)
         }
-        Operation::CreateSite { local, parent, .. } => {
-            Touched::creation(ObjectKind::Site, *local).placed(*parent)
-        }
+        Operation::CreateSite { parent, .. } => Touched::creation(ObjectKind::Site).placed(*parent),
 
         Operation::Close { kind, id, .. }
         | Operation::Expect { kind, id, .. }
@@ -200,16 +198,13 @@ pub(crate) fn touched(operation: &Operation, types: &Types<'_>) -> Touched {
             touched
         }
 
-        Operation::DeclareProperty { local, declaration } => Touched::of(Family::Property)
-            .defining(*local)
-            .citing(obliged(declaration)),
-        Operation::UpdateProperty { declaration, .. } => {
+        Operation::DeclareProperty { declaration, .. }
+        | Operation::UpdateProperty { declaration, .. } => {
             Touched::of(Family::Property).citing(obliged(declaration))
         }
-        Operation::AddEnumValue { local, .. } => Touched::of(Family::Property).defining(*local),
-        Operation::UpdateEnumValue { .. } | Operation::SetSensitivity { .. } => {
-            Touched::of(Family::Property)
-        }
+        Operation::AddEnumValue { .. }
+        | Operation::UpdateEnumValue { .. }
+        | Operation::SetSensitivity { .. } => Touched::of(Family::Property),
         Operation::AddObligation { scope, .. } | Operation::RemoveObligation { scope, .. } => {
             Touched::of(Family::Property).citing(obligation(scope))
         }
@@ -222,13 +217,10 @@ pub(crate) fn touched(operation: &Operation, types: &Types<'_>) -> Touched {
         | Operation::Unbind { .. }
         | Operation::SetIdentityState { .. }
         | Operation::AddServiceSecret { .. }
-        | Operation::RevokeServiceSecret { .. } => Touched::of(Family::Rights),
-        Operation::AddMember { local, .. } | Operation::CreateServiceAccount { local, .. } => {
-            Touched::of(Family::Rights).defining(*local)
-        }
-        Operation::Bind { local, scope, .. } => Touched::of(Family::Rights)
-            .defining(*local)
-            .citing(scoped(scope)),
+        | Operation::RevokeServiceSecret { .. }
+        | Operation::AddMember { .. }
+        | Operation::CreateServiceAccount { .. } => Touched::of(Family::Rights),
+        Operation::Bind { scope, .. } => Touched::of(Family::Rights).citing(scoped(scope)),
         Operation::AttachIssuer { entity, .. } | Operation::DetachIssuer { entity, .. } => {
             Touched::of(Family::Rights).citing(*entity)
         }
@@ -264,60 +256,6 @@ fn obliged(declaration: &DeclarationInput) -> impl Iterator<Item = Ref> + '_ {
     declaration.obligations.iter().filter_map(obligation)
 }
 
-/// What an operation of a module touches: its member `id` is the object it writes, every
-/// other reference of its body, at any depth, an object it places it in. An operation
-/// whose type creates an object is a creation (family 2), any other is written on an
-/// existing object (family 1).
-fn module(operation: &ModuleOperation, types: &Types<'_>) -> Touched {
-    let Some(known) = types(&operation.module, &operation.name) else {
-        return Touched::of(Family::Unknown);
-    };
-    let creates = known.defines.and_then(ObjectKind::from_name);
-    let mut touched = Touched {
-        defines: operation.local(),
-        creates,
-        ..Touched::of(if creates.is_some() {
-            Family::Creation
-        } else {
-            Family::Existing
-        })
-    };
-    for (member, value) in &operation.body {
-        match (member.as_str(), value) {
-            ("id", Value::Object(written)) if reference(written).is_some() => {
-                touched.target = reference(written);
-            }
-            _ => references(value, &mut touched.placement),
-        }
-    }
-    touched
-}
-
-/// The references a member of the body of a module operation carries, at any depth.
-fn references(value: &Value, found: &mut Vec<Ref>) {
-    match value {
-        Value::Object(members) => match reference(members) {
-            Some(r) => found.push(r),
-            None => members.values().for_each(|v| references(v, found)),
-        },
-        Value::Array(items) => items.iter().for_each(|v| references(v, found)),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
-    }
-}
-
-/// `members` read as a reference: `{"id": <uuid>}` or `{"local": n}`, nothing else.
-fn reference(members: &Map<String, Value>) -> Option<Ref> {
-    let mut all = members.iter();
-    let (Some((name, value)), None) = (all.next(), all.next()) else {
-        return None;
-    };
-    match name.as_str() {
-        "id" => value.as_str()?.parse().ok().map(Ref::Id),
-        "local" => u32::try_from(value.as_u64()?).ok().map(Ref::Local),
-        _ => None,
-    }
-}
-
 /// Where the local references of an operation lead (family 3).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Chain {
@@ -330,12 +268,14 @@ pub(crate) struct Chain {
 }
 
 /// The chain of each operation of a changeset, at its rank: the locals of its target and
-/// placement, then those of the operations that create them, until existing objects.
+/// placement, then those of the operations that create them, until existing objects. A
+/// local several operations define (refused at submission) leads to each of them; an
+/// operation that refers to itself, or a cycle, ends where it began.
 pub(crate) fn chains(touched: &[Touched]) -> Vec<Chain> {
-    let mut creators: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut creators: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     for (rank, operation) in touched.iter().enumerate() {
         if let Some(local) = operation.defines {
-            creators.entry(local).or_insert(rank);
+            creators.entry(local).or_default().push(rank);
         }
     }
     (0..touched.len())
@@ -346,9 +286,11 @@ pub(crate) fn chains(touched: &[Touched]) -> Vec<Chain> {
             while let Some(at) = pending.pop() {
                 for local in touched[at].locals() {
                     match creators.get(&local) {
-                        Some(&creator) => {
-                            if seen.insert(creator) {
-                                pending.push(creator);
+                        Some(found) => {
+                            for &creator in found {
+                                if seen.insert(creator) {
+                                    pending.push(creator);
+                                }
                             }
                         }
                         None => dangling = true,
@@ -378,27 +320,9 @@ mod tests {
         Ref::Id(text.parse().unwrap())
     }
 
-    /// The operations of the VLANs, and those of a module of the build, `kit`.
-    fn types(module: &str, operation: &str) -> Option<&'static OperationType> {
-        static MAKE: OperationType = OperationType {
-            name: "make_thing",
-            defines: Some("kit.thing"),
-        };
-        static TOUCH: OperationType = OperationType {
-            name: "touch_thing",
-            defines: None,
-        };
-        match (module, operation) {
-            ("core", vlan) => kartenn_service::vlan::operation(vlan),
-            ("kit", "make_thing") => Some(&MAKE),
-            ("kit", "touch_thing") => Some(&TOUCH),
-            _ => None,
-        }
-    }
-
     fn of(sample: Value) -> Touched {
         let operation: Operation = serde_json::from_value(sample).unwrap();
-        touched(&operation, &types)
+        touched(&operation)
     }
 
     /// The family of each sample of `operation.rs`, in its order: one operation of each
@@ -448,12 +372,12 @@ mod tests {
             ("update_prefix", Existing),
             ("update_address", Existing),
             ("update_range", Existing),
-            ("create_vlan_group", Creation),
-            ("update_vlan_group", Existing),
-            ("create_vlan", Creation),
-            ("update_vlan", Existing),
+            ("create_vlan_group", Family::Undeclared),
+            ("update_vlan_group", Family::Undeclared),
+            ("create_vlan", Family::Undeclared),
+            ("update_vlan", Family::Undeclared),
             ("close", Existing),
-            ("kit.make_thing", Creation),
+            ("kit.make_thing", Family::Undeclared),
             ("close", Existing),
             ("add_obligation", Property),
             ("remove_obligation", Property),
@@ -473,7 +397,7 @@ mod tests {
                 let op = sample["op"].as_str().unwrap().to_owned();
                 let operation: Operation = serde_json::from_value(sample).unwrap();
                 variants.insert(name(&operation));
-                (op, touched(&operation, &types).family)
+                (op, touched(&operation).family)
             })
             .collect();
         let expected: Vec<(String, Family)> = expected
@@ -598,7 +522,18 @@ mod tests {
     }
 
     #[test]
-    fn rendered_a_module_operation_gives_its_references_wherever_its_body_holds_them() {
+    fn rendered_a_module_operation_is_undeclared_whatever_its_body_holds() {
+        // A known operation that names no object at all: still nothing declared.
+        let made = of(json!({"op": "kit.make_thing", "name": "x"}));
+        assert_eq!(made, Touched::of(Family::Undeclared));
+        // Its references are not read by their shape, a text key and a bare identifier
+        // no more: none becomes a target, a placement or a cited object.
+        let thing = of(json!({"op": "kit.touch_thing", "id": {"id": ID},
+            "parts": [{"local": 2}, {"kind": "address", "id": {"id": OTHER}}],
+            "key": "prod", "existing": OTHER}));
+        assert_eq!(thing, Touched::of(Family::Undeclared));
+        // The VLANs of the core are planned by a handler like a module: the same, and
+        // the local they define is kept, for what refers to it.
         let group = of(json!({"op": "create_vlan_group", "local": 1, "slug": "g",
             "anchor": {"domain": {"id": ID}}, "vid_min": 1, "vid_max": 10,
             "owner": {"local": 4}}));
@@ -606,40 +541,70 @@ mod tests {
             group,
             Touched {
                 defines: Some(1),
-                creates: Some(ObjectKind::VlanGroup),
-                placement: vec![id(ID), Ref::Local(4)],
-                ..Touched::of(Family::Creation)
+                ..Touched::of(Family::Undeclared)
             }
         );
-        let vlan = of(
-            json!({"op": "update_vlan", "id": {"id": ID}, "group": {"id": OTHER},
-            "vid": 11}),
-        );
+        let within = of(json!({"op": "within", "period": {"start": 1, "end": 2},
+            "operation": {"op": "kit.make_thing", "local": 3, "name": "x"}}));
         assert_eq!(
-            (vlan.family, vlan.target, vlan.placement),
-            (Family::Existing, Some(id(ID)), vec![id(OTHER)])
+            within,
+            Touched {
+                defines: Some(3),
+                ..Touched::of(Family::Undeclared)
+            }
         );
-        // The members of a module: references in a list and under another member; an
-        // identifier beside another member is no reference.
-        let thing = of(json!({"op": "kit.touch_thing", "id": {"id": ID},
-            "parts": [{"local": 2}, {"kind": "address", "id": {"id": OTHER}}],
-            "note": {"id": ID, "label": "x"}, "count": 3}));
+    }
+
+    fn entity(local: u32, parent: u32) -> Value {
+        json!({"op": "create_entity", "local": local, "slug": "e",
+            "parent": {"local": parent}})
+    }
+
+    #[test]
+    fn rendered_chains_end_on_a_cycle_a_self_reference_and_follow_every_creator() {
+        let chain = |through: &[usize], dangling| Chain {
+            through: through.to_vec(),
+            dangling,
+        };
+        let chains_of = |operations: Vec<Value>| {
+            let touched: Vec<Touched> = operations.into_iter().map(of).collect();
+            chains(&touched)
+        };
+        // A cycle of two, entered from outside: each reaches the other, never itself.
         assert_eq!(
-            (thing.target, thing.placement, thing.creates),
-            (Some(id(ID)), vec![Ref::Local(2), id(OTHER)], None)
+            chains_of(vec![entity(1, 2), entity(2, 1), entity(3, 1)]),
+            vec![
+                chain(&[1], false),
+                chain(&[0], false),
+                chain(&[0, 1], false)
+            ]
         );
-        let made = of(json!({"op": "kit.make_thing", "name": "x"}));
+        // An operation that refers to the local it defines.
+        assert_eq!(chains_of(vec![entity(1, 1)]), vec![chain(&[], false)]);
+        // A local defined twice leads to both, and through each of them.
         assert_eq!(
-            (
-                made.family,
-                made.defines,
-                made.creates.map(|k| k.name().to_owned())
-            ),
-            (Family::Creation, None, Some("kit.thing".to_owned()))
+            chains_of(vec![
+                json!({"op": "create_domain", "local": 1, "slug": "a"}),
+                entity(2, 9),
+                entity(2, 1),
+                json!({"op": "move_site", "id": {"id": ID}, "parent": {"local": 2}}),
+            ]),
+            vec![
+                chain(&[], false),
+                chain(&[], true),
+                chain(&[0], false),
+                chain(&[0, 1, 2], true),
+            ]
         );
-        // A module the build does not have: nothing says what its operation touches.
-        let unknown = of(json!({"op": "gone.do", "id": {"id": ID}}));
-        assert_eq!(unknown, Touched::of(Family::Unknown));
+        // Through an undeclared operation of a module: the chain names its rank, which
+        // masks what refers to it.
+        assert_eq!(
+            chains_of(vec![
+                json!({"op": "create_vlan", "local": 4, "group": {"local": 5}, "vid": 10}),
+                json!({"op": "close", "kind": "vlan", "id": {"local": 4}}),
+            ]),
+            vec![chain(&[], false), chain(&[0], false)]
+        );
     }
 
     #[test]
@@ -657,10 +622,9 @@ mod tests {
             // A local no operation creates.
             json!({"op": "create_address", "local": 3, "domain": {"local": 9},
                 "address": "192.0.2.1", "usage": "gateway"}),
-            // Defined after its use, and through a module operation.
-            json!({"op": "create_vlan", "local": 4, "group": {"local": 5}, "vid": 10}),
-            json!({"op": "create_vlan_group", "local": 5, "slug": "g",
-                "anchor": {"domain": {"local": 1}}, "vid_min": 1, "vid_max": 10}),
+            // Defined after its use.
+            json!({"op": "create_site", "local": 4, "slug": "s", "parent": {"local": 5}}),
+            json!({"op": "create_site", "local": 5, "slug": "t"}),
             // The local of a property or of a value cited is not followed: a declaration
             // is read without a right, a cited object does not mask.
             json!({"op": "declare_property", "local": 6, "key": "env", "type": "bool",
@@ -682,8 +646,8 @@ mod tests {
                 chain(&[0, 1], false),
                 chain(&[], false),
                 chain(&[], true),
-                chain(&[0, 6], false),
-                chain(&[0], false),
+                chain(&[6], false),
+                chain(&[], false),
                 chain(&[], false),
                 chain(&[], false),
             ]
