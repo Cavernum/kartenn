@@ -204,7 +204,8 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
     (`[{kind, id}]`, ce qui n'est pas annulé) dans le corps ; `?simulate=true` → 200,
     la réponse de simulation plus les `operations` de l'inverse, rien d'écrit.
 - **Opérations rendues (H24, REQ-006-43, tâche 006-33g3b ; spec validée par
-  l'utilisateur le 2026-12-11, non implémentée ; Q-H24-7 reste ouverte)** :
+  l'utilisateur le 2026-12-11, non implémentée ; Q-H24-7 et Q-H24-8 tranchées le
+  2026-12-12 par la session principale, à confirmer par l'utilisateur)** :
   - schéma de réponse : `ChangesetDto.operations` et `operations` d'une annulation
     simulée quittent le composant `Operation` (qui reste celui des requêtes, inchangé,
     champs inconnus refusés) pour `RenderedOperation` : `oneOf` des variantes de
@@ -229,13 +230,19 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
        opérations des modules) : l'objet visé et les objets où elle le place (`domain`,
        `parent`, `group`, `owner`, ancre) ; lus aux dates de la lecture, un objet fermé
        depuis jugé là où il vivait (`Summaries::or_closed`, comme le différentiel,
-       33g2) ;
-    2. création (`create_*`) : l'objet créé. Changeset appliqué : l'objet lui-même,
-       comme en 1. Changeset en attente, rejeté, retiré, expiré ou simulé : l'objet
-       n'existe pas, la lisibilité est celle qu'il aurait, la permission
-       `<type>.read` de l'appelant sur le placement que l'opération nomme (domaine d'un
-       préfixe, parent d'une entité, groupe d'un VLAN), ou globale pour un objet sans
-       placement (domaine, entité racine) ;
+       33g2). Une opération d'un module, VLAN du cœur compris, n'est lue que par ce
+       que son module déclare (Q-H24-8) : sans déclaration, elle est masquée pour
+       tous ;
+    2. création (`create_*`) : l'objet créé, jugé sur l'emplacement que l'opération
+       nomme, que le changeset soit appliqué ou non (Q-H24-5 et Q-H24-7) : la
+       permission `<type>.read` de l'appelant sur ce placement (domaine d'un préfixe,
+       parent d'une entité, groupe d'un VLAN), ou globale pour un objet sans placement
+       (domaine, entité racine). Un changeset en attente, rejeté, retiré, expiré ou
+       simulé n'a pas créé l'objet ; un changeset appliqué l'a créé, mais le journal ne
+       garde pas l'identifiant créé par chaque `local` (Q-H24-7). Limite : la création
+       d'un objet déplacé depuis reste lue à son emplacement d'alors ; qui lit cet
+       emplacement lit la création d'un objet sorti de sa portée, qui ne lit que le
+       nouveau ne la lit pas ;
     3. par référence locale (`{"local": n}`, cible ou placement) : lisible si
        l'opération qui crée `n` l'est ; la chaîne se suit jusqu'à un objet existant ;
     4. objets cités sans être écrits (valeur d'une propriété de type `ref`, `scope`
@@ -291,7 +298,29 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
       laisser telles qu'écrites, corps que l'auteur réédite et resoumet (proposé) ;
       (b) même règle. Le 409 `undo-conflict` (`conflicts` `[{kind, id, …}]`) et le
       titre d'un changeset dans la liste (`motive`) ne sont pas couverts ici (33g5).
-  - question restée ouverte, Q-H24-7 (constat du 2026-12-11, par lecture) : le journal
+  - questions tranchées par la session principale, à confirmer par l'utilisateur
+    (délégation du 2026-12-11) : Q-H24-7 et Q-H24-8 ;
+  - Q-H24-8, tranchée le 2026-12-12 : ce que touche une opération d'un module est
+    déclaré par le module, fermé par défaut. (a), écartée, lisait le corps par sa
+    forme (`{id}` ou `{local}` : cible sous `id`, placement ailleurs) : une opération
+    qui nomme sa cible par une clé texte (`policy.environment.close {key}`,
+    `policy.value.describe`) ou par un UUID nu des membres `completed` que le module
+    ajoute et que le journal garde (`existing`, `owner`, `machine`, `owner_property`,
+    `site_property` ; `ModuleHandler::prepare` : « the completed operation is the one
+    the changeset records ») n'a rien à juger et sortirait en clair. (b), retenue :
+    chaque module déclare, par `OperationType`, les membres qui portent la cible,
+    l'emplacement (celui qui porte le `<type>.read` d'une création), les objets cités
+    et les identifiants qui ne sont pas des objets du référentiel (amendement de
+    l'ADR 0026, tâche 33g3b1b). Une opération de module sans déclaration, ou qui porte
+    un membre en forme d'UUID, de `{id}` ou de `{local}` non déclaré, est masquée pour
+    tous ; les objets cités déclarés suivent Q-H24-4 (a) (`{id}` sans masquer). Tant
+    que la 33g3b1b n'est pas livrée, toute opération de module est masquée
+    (`rendered.rs`, `Family::Undeclared`) ;
+  - Q-H24-7, tranchée le 2026-12-12 : option (a), toute création, appliquée ou non, est
+    jugée sur l'emplacement qu'elle nomme (famille 2) ; journaliser l'identifiant créé
+    par chaque opération, l'option (b), est inscrit après la v0.2 (tâche 006-44,
+    schéma). Le libellé reste pour mémoire (constat du 2026-12-11, par lecture) : le
+    journal
     ne garde pas l'identifiant créé par chaque `local`. `changeset_operation` ne porte
     que `(changeset_id, ordinal, payload)`, l'opération telle qu'écrite (migration 0003,
     `kartenn-store-pg/src/write.rs` ≈ 1000) ; les objets créés ne se retrouvent que par
@@ -302,8 +331,7 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
     création reste lue là où elle a été faite même si l'objet a été déplacé depuis.
     (b) journaliser `local` → identifiant (migration, écriture du pipeline, lecture) :
     juge l'objet tel qu'il est, mais change le schéma et ne vaut pas pour les
-    changesets déjà appliqués. La 33g3b2 attend cette réponse pour les seules créations
-    appliquées.
+    changesets déjà appliqués.
 - **Droits (arbitrage du 2026-10-19, 006-18)** :
   - lecture : rôles, liaisons, rattachements, comptes de service et identités exigent
     `core.rbac.read`, nouvelle permission du catalogue 005, globale uniquement

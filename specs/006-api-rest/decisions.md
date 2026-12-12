@@ -606,9 +606,21 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   (la documentation des rôles livrés dit qu'un approbateur a besoin de la lecture) ; un
   objet cité illisible réduit à `{id}`, l'opération en clair ; une création non
   appliquée jugée sur l'emplacement qu'elle nomme ; les brouillons tels qu'écrits.
-- Reste ouvert, Q-H24-7 : le journal ne garde pas l'identifiant créé par chaque `local`
-  d'un changeset appliqué ; juger toute création sur l'emplacement nommé (proposé, sans
-  migration) ou journaliser la correspondance.
+- Tranchées par la session principale, à confirmer par l'utilisateur (délégation du
+  2026-12-11) : Q-H24-7 et Q-H24-8.
+- Q-H24-8 (2026-12-12) : ce que touche une opération d'un module (VLAN du cœur
+  compris) est déclaré par le module, par `OperationType` : membres qui portent la
+  cible, l'emplacement (celui du `<type>.read` d'une création), les objets cités, les
+  identifiants qui ne sont pas des objets du référentiel (amendement de l'ADR 0026).
+  Fermé par défaut : sans déclaration, ou avec un membre en forme d'UUID, de `{id}` ou
+  de `{local}` non déclaré, l'opération est masquée pour tous ; un objet cité déclaré
+  illisible est réduit à `{id}`. Rejeté : lire le corps par sa forme (une cible nommée
+  par une clé texte ou par un UUID nu de `completed` sortirait en clair).
+- Q-H24-7 (2026-12-12) : le journal ne garde pas l'identifiant créé par chaque
+  `local` d'un changeset appliqué ; toute création, appliquée ou non, est jugée sur
+  l'emplacement qu'elle nomme (sans migration). Limite : la création d'un objet déplacé
+  depuis reste lue à son emplacement d'alors. Écarté pour l'instant : journaliser la
+  correspondance (schéma), inscrit après la v0.2 (tâche 006-44).
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,

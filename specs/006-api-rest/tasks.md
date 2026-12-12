@@ -1473,8 +1473,12 @@ routeur complet, sauf mention « vrai TCP ».
       références résumées (REQ-006-43, H24 ; découpée en 33g3b1 à 33g3b4). Spec
       validée par l'utilisateur le 2026-12-11 (formulaire de la session principale),
       propositions (a) de Q-H24-1 à Q-H24-6 retenues (design 006 « Opérations
-      rendues ») : 33g3b1 à 33g3b4 lançables, dans l'ordre de leurs dépendances ; seules
-      les créations d'un changeset appliqué (33g3b2) attendent Q-H24-7.
+      rendues ») : 33g3b1 à 33g3b4 lançables, dans l'ordre de leurs dépendances.
+      Tranchées le 2026-12-12 par la session principale, à confirmer par l'utilisateur
+      (délégation du 2026-12-11) : Q-H24-7, option (a), toute création, appliquée ou
+      non, jugée sur l'emplacement qu'elle nomme (l'option (b) est la tâche 44, après la
+      v0.2) ; Q-H24-8, option (b), ce que touche une opération d'un module est déclaré
+      par le module, masquée pour tous sans déclaration (33g3b1b).
       - arbitrage de l'utilisateur (2026-12-11, rapporté par la session principale) :
         option C. Écartées : A, exempter les opérations comme les corps d'un flux (aucun
         coût de contrat, genres et clés écrites restent lus de tout titulaire de
@@ -1482,7 +1486,7 @@ routeur complet, sauf mention « vrai TCP ».
         distinct, aller-retour rompu, `ChangesetView` et les deux SDK touchés, sans
         fermer la fuite).
       - dépend de : 33g2 (`Summaries::or_closed`)
-      - [ ] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
+      - [x] 33g3b1. Ce qu'une opération touche : pour chaque opération, sa famille, les
         objets visés et de placement, les objets cités, la chaîne des `local` — verify :
         `k-check -p kartenn-rest rendered` (table : une opération de chaque variante
         d'`Operation`, aucune sans famille ; chaînes de `local`)
@@ -1498,13 +1502,73 @@ routeur complet, sauf mention « vrai TCP ».
           `operations_of` ≈ 3209) ; un objet créé ne se retrouve que par sa colonne
           `changeset_id`, sans rang (`src/undo.rs` `touched_sql`). Cette tâche rend donc
           pour une création son placement nommé et son `local`, jamais un identifiant
-          créé ; ce qu'en fait la lisibilité d'un changeset appliqué est Q-H24-7
-          (33g3b2).
+          créé ; la lisibilité d'une création, appliquée ou non, se juge sur ce
+          placement (Q-H24-7, option (a), 33g3b2).
+        fait : `rest/src/rendered.rs` (déclaré privé dans `lib.rs`, lu par personne
+        avant la 33g3b2) : `touched(operation)` rend `Touched` (`family`,
+        `defines`, `creates`, `target`, `placement`, `cited`, `values`) par un `match`
+        sans joker sur `Operation` (une variante ajoutée ne compile pas sans famille),
+        `within` suivant l'opération portée, `defines` pris d'`Operation::defines` ;
+        `Family` : `Existing` (1), `Creation` (2), `Property` (5), `Rights` (6),
+        `Undeclared` (toute opération d'un module, VLAN du cœur compris, tant que ses
+        membres ne sont pas déclarés : masquée pour tous, son corps jamais lu par sa
+        forme, Q-H24-8) ; les familles 3 et 4 sont des références, non des
+        opérations : `chains(&[Touched])` rend par rang les rangs des opérations qui
+        créent les `local` de la cible et du placement, suivis jusqu'au bout
+        (`through` ; tous les créateurs d'un `local` défini deux fois, un cycle ou une
+        auto-référence s'arrêtent), et `dangling` pour un `local` que rien ne crée ;
+        `cited` porte
+        les objets cités (portée d'une liaison ou d'une obligation, `domains` et
+        `scopes` d'une politique, `entity` d'un rattachement, valeur donnée par
+        `local`), `values` les textes d'une affectation qui se lisent comme un
+        identifiant (cités si la propriété est de type `ref`, ce que dit sa seule
+        déclaration : 33g3b3). Tests de `rendered.rs` (sept, `rendered_*`) : la table
+        des échantillons de `operation.rs` (`samples` et `name` ouverts au crate) plus
+        `add_obligation` et `remove_obligation` qu'ils omettent, 43 variantes ;
+        création, objet existant, objets cités, opération de module non déclarée
+        (connue sans référence comprise), chaînes, cycle, auto-référence et `local`
+        défini deux fois.
+        choix : `close`, `expect`, `restore`, `bind_external` et les affectations
+        d'une sorte `property` ou `enum_value` sont de la famille 5, sans cible ; le
+        `local` d'une `property` n'est pas suivi (une déclaration se lit sans droit) ;
+        la portée d'une obligation (`domain`, `entity`) est citée, comme celle d'une
+        liaison ; `creates` n'est pas `Operation::created_kind` (ni déclaration ni
+        valeur de liste, qui ne sont pas des objets du référentiel).
+        reste : toute opération de module est masquée jusqu'à la 33g3b1b (revue du
+        2026-12-12 : la lecture par la forme du corps, d'abord livrée, est retirée,
+        Q-H24-8).
+      - [ ] 33g3b1b. Membres de référence déclarés par les modules (Q-H24-8) :
+        amendement 18 de l'ADR 0026 d'abord (par `OperationType`, les membres du corps
+        qui portent la cible, l'emplacement — celui du `<type>.read` d'une création —,
+        les objets cités et les identifiants qui ne sont pas des objets du
+        référentiel, chemins JSON comme ceux de `Resolve` : `owner`, `vlans[]`,
+        `completed.existing`), puis déclarations des VLAN du cœur, de
+        `kartenn-machines`, `kartenn-flow`, `kartenn-policy` et `kartenn-kube`, et
+        lecture par `touched` : une opération sans déclaration, ou qui porte un membre
+        en forme d'UUID, de `{id}` ou de `{local}` non déclaré, reste `Undeclared` ;
+        à découper par crate (33g3b1b1…) si elle dépasse un contexte — verify :
+        `k-check -p kartenn-rest rendered` et `k-check -p <crate du module>` (une
+        opération par module : cible illisible masquée, objet cité illisible réduit à
+        `{id}`, membre non déclaré masqué ; chaque `OperationType` de chaque module a
+        sa déclaration, cible par clé texte et membres `completed` compris)
+        - où : `docs/adr/0026-contrat-de-module.md` (amendement 17, « résolution typée
+          des références », à suivre) ; `kartenn-service/src/module.rs`
+          (`OperationType` ≈ 176, `Resolve` ≈ 185, `ModuleRegistry::operation_type`
+          ≈ 1318), `kartenn-service/src/vlan.rs` (`OPERATIONS` ≈ 68) ;
+          `kartenn-machines/src/module.rs` (≈ 147) et `handler.rs` (`*_FIELDS` ≈ 149,
+          `completed`), `kartenn-flow/src/module.rs` (≈ 186) et `handler.rs` (`FlowIn`,
+          `UpdateIn`, `responsibles`, `data_nature`, `owner_property`),
+          `kartenn-policy/src/module.rs` (≈ 206 ; `environment.close {key}`,
+          `value.describe`), `kartenn-kube/src/module.rs` (≈ 196) ;
+          `rest/src/rendered.rs` (`Family::Undeclared`, `written`) ; design 006
+          « Opérations rendues », Q-H24-8
+        - dépend de : 33g3b1 ; Q-H24-8 (à confirmer par l'utilisateur)
       - [ ] 33g3b2. Lisibilité d'une opération : objets existants (aux dates lues, puis
-        là où ils vivaient), créations d'un changeset non appliqué jugées sur leur
-        placement, opérations des droits sous `core.rbac.read` — verify :
+        là où ils vivaient), créations jugées sur leur placement, que le changeset soit
+        appliqué ou non, opérations des droits sous `core.rbac.read` — verify :
         `k-check -p kartenn-rest rendered` (appelants à portée d'un domaine : création
-        en attente lisible dans le sien, masquée dans l'autre ; objet fermé depuis)
+        en attente lisible dans le sien, masquée dans l'autre, de même une création
+        appliquée ; objet fermé depuis)
         - à couvrir (revue de la 002-29d5, 2026-12-12, à vérifier) : la complétion d'un
           `flow.update` écrit `current` (extrémités, service, entité, `end`, `ended` du
           flux) dans le corps de l'opération avant les droits
@@ -1515,8 +1579,10 @@ routeur complet, sauf mention « vrai TCP ».
           l'autorisateur (`kartenn-service/src/authz.rs`, `PgAuthorizer::visibility`) ;
           Q-H24-2, 3, 5 (tranchées) ; la documentation des rôles livrés, à situer, dit
           qu'un approbateur a besoin de la lecture des objets qu'il valide (Q-H24-3)
-        - dépend de : 33g3b1 ; Q-H24-7 pour les créations d'un changeset appliqué (à
-          arbitrer : sans réponse, s'arrêter sur ce cas, ne pas le trancher)
+        - dépend de : 33g3b1 ; 33g3b1b pour les seules opérations des modules (sans
+          elle, toutes masquées) ; Q-H24-7 (tranchée le 2026-12-12, option (a) : une
+          création appliquée se juge comme une création en attente, sur l'emplacement
+          qu'elle nomme ; un objet déplacé depuis reste lu à son emplacement d'alors)
       - [ ] 33g3b3. Rendu et contrat : `operations` d'un changeset lu et de l'inverse
         simulé rendues (résumés, `{"masked": true}`), composants `RenderedOperation`,
         `RenderedRef`, `MaskedOperation` dérivés du schéma des requêtes, exemptions
@@ -1533,7 +1599,10 @@ routeur complet, sauf mention « vrai TCP ».
           `web/sdk` et `web/v2/sdk` (`node scripts/gen.mjs`),
           `clients/python/kartenn/tests/snapshots/catalog-openapi-v1.json` ; test voisin
           `rest/tests/it/cycle.rs`
-          `the_diff_leaves_alike_an_unreadable_target_and_an_unknown_one`
+          `the_diff_leaves_alike_an_unreadable_target_and_an_unknown_one` ; l'`id` ou
+          l'`object` d'une opération d'un genre `property` ou `enum_value` (`close`,
+          `expect`, `restore`, `bind_external`, affectations ; famille 5 de
+          `rendered.rs`) est rendu en `{id}` nu, une déclaration n'ayant pas de résumé
         - dépend de : 33g3b2 ; Q-H24-1, 4
       - [ ] 33g3b4. Shell : `ChangesetView` montre une opération masquée à son rang
         (« Opération illisible pour vous »), les références résumées par leur libellé ;
@@ -2092,3 +2161,16 @@ routeur complet, sauf mention « vrai TCP ».
     écrire dans la garde ; `declared_refs` (`properties.rs` 593) lit toutes les
     déclarations à chaque page ; `summaryText` (`web/v2/shell/src/changesets/model.ts`
     183) prend une valeur JSON `{id}` ordinaire pour un résumé
+- [ ] 44. (après la v0.2, schéma ; Q-H24-7, option (b), inscrite le 2026-12-12)
+  Journaliser l'identifiant créé par chaque opération d'un changeset appliqué : la
+  création d'un objet se juge alors sur l'objet tel qu'il est (déplacé depuis compris),
+  non sur l'emplacement que l'opération nommait (REQ-006-43, famille 2 du design
+  « Opérations rendues »). Spec d'abord : la forme journalisée (rang de l'opération →
+  identifiant créé, `local` compris), la migration, l'écriture du pipeline, la lecture,
+  et ce que deviennent les changesets appliqués avant elle (ils restent jugés sur
+  l'emplacement nommé) — verify : à écrire avec la spec
+  - où : `kartenn-store-pg/migrations/0003_changesets.sql` (`changeset_operation`),
+    `kartenn-store-pg/src/write.rs` (≈ 1000), `operations_of` (≈ 3209),
+    `src/undo.rs` (`touched_sql`) ; `rest/src/rendered.rs` ; design 006 « Opérations
+    rendues », Q-H24-7
+  - dépend de : 33g3b ; publication de la v0.2

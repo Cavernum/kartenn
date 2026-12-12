@@ -1579,14 +1579,14 @@ impl From<ImportItemDto> for ImportItem {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::{Value, json};
 
     use super::*;
 
     /// The name of each operation of the service: a new one breaks this match, and the
     /// test below then wants its sample.
-    const fn name(operation: &Operation) -> &'static str {
+    pub(crate) const fn name(operation: &Operation) -> &'static str {
         match operation {
             Operation::Within { .. } => "within",
             // The envelope of the module operations comes with the routes of the modules.
@@ -1637,7 +1637,7 @@ mod tests {
 
     /// One sample of each operation, its optional members given.
     #[allow(clippy::too_many_lines)]
-    fn samples() -> Vec<Value> {
+    pub(crate) fn samples() -> Vec<Value> {
         let id = "0190a000-0000-7000-8000-000000000001";
         let other = "0190a000-0000-7000-8000-000000000002";
         let secret = json!({"id": id, "digest": "ab", "key_id": "k1", "expires_at": 5});
