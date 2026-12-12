@@ -694,6 +694,84 @@ pub(crate) async fn patch(app: &Router, id: Uuid, body: &Value) -> (StatusCode, 
     )
 }
 
+/// REQ-011-4, INV-63: `PATCH` on a flow that has ended answers as on a flow that does not
+/// exist, status and problem (but the identifier of the request): 428 without `If-Match`,
+/// 404 with one.
+#[kartenn_testing::pg_test]
+async fn a_patch_of_an_ended_flow_answers_as_an_absent_one(pool: PgPool) {
+    let env = Env::new(&pool).await;
+    let prod = env.address("10.1.0.0/24", "10.1.0.1", "prod").await;
+    let dev = env.address("10.2.0.0/24", "10.2.0.1", "dev").await;
+    let requester = env.app(env.granted(crate::requests::REQUEST).await);
+    let app = env.app(
+        env.granted(&[crate::extensions::WRITE, &["flow.read"]].concat())
+            .await,
+    );
+    let end: String = sqlx::query_scalar(
+        "SELECT to_char((now() + interval '2 seconds') AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let mut fields = body(&env, prod, dev).await;
+    fields["end"] = json!(end);
+    let (status, created) = call(&requester, Method::POST, "/v1/flows", Some(fields)).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let ended: Uuid = created["flow"]["id"].as_str().unwrap().parse().unwrap();
+    let request = Request::get(format!("/v1/flows/{ended}"))
+        .header(header::AUTHORIZATION, "Bearer t")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let etag = response.headers()[header::ETAG].clone();
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+
+    let patched = |id: Uuid, etag: Option<axum::http::HeaderValue>| {
+        let app = app.clone();
+        async move {
+            let mut request = Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/v1/flows/{id}?approval=self"))
+                .header(header::AUTHORIZATION, "Bearer t")
+                .header(header::CONTENT_TYPE, kartenn_rest::kit::MERGE_PATCH);
+            if let Some(etag) = etag {
+                request = request.header(header::IF_MATCH, etag);
+            }
+            let body = json!({ "end": crate::requests::later(30), "motive": "m" });
+            let response = app
+                .oneshot(request.body(Body::from(body.to_string())).unwrap())
+                .await
+                .unwrap();
+            let status = response.status();
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            // The problem but its `instance`, the identifier of the request.
+            let mut problem: Value = serde_json::from_slice(&bytes).unwrap();
+            assert!(
+                problem
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("instance")
+                    .is_some()
+            );
+            (status, problem.to_string())
+        }
+    };
+    let absent = Uuid::now_v7();
+    for (etag, expected) in [
+        (None, StatusCode::PRECONDITION_REQUIRED),
+        (Some(etag), StatusCode::NOT_FOUND),
+    ] {
+        let (of_ended, of_absent) = (
+            patched(ended, etag.clone()).await,
+            patched(absent, etag).await,
+        );
+        assert_eq!(of_ended.0, expected, "{of_ended:?}");
+        assert_eq!(of_ended, of_absent);
+    }
+}
+
 /// REQ-011-4, 18, F20: `PATCH` applies an earlier end (200) and holds for a review an
 /// extension whose added portion is allowed under reserve (202, the changeset pending).
 #[kartenn_testing::pg_test]

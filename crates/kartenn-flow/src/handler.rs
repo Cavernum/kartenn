@@ -12,7 +12,7 @@
 //! compliant, reviewed or waived (REQ-011-8).
 
 use kartenn_core::period::{Instant, Period};
-use kartenn_core::rules::Violation;
+use kartenn_core::rules::{REFERENCE_UNKNOWN, Violation};
 use kartenn_policy::evaluate::{Outcome as PolicyOutcome, SynthesisVerdict};
 use kartenn_service::module::{
     BoxFuture, CheckContext, DiffContext, DiffSection, EndContext, Ending, Findings, ModuleHandler,
@@ -285,6 +285,19 @@ fn identity_changed(id: Uuid) -> WriteError {
         Violation::new(
             &UPDATE_IDENTITY,
             "changing an endpoint, the service or the kind of a flow creates a new flow",
+        )
+        .with_subjects([id]),
+    )
+}
+
+/// The refusal of the extension of a flow that has ended, in a period that starts before
+/// its end: the rule of a flow not in force any more, as the check of the designations
+/// answers at a later start (REQ-011-4, F20).
+fn ended_flow(id: Uuid) -> WriteError {
+    WriteError::Rule(
+        Violation::new(
+            &REFERENCE_UNKNOWN,
+            format!("no flow {id} in force to extend: it has ended"),
         )
         .with_subjects([id]),
     )
@@ -675,13 +688,15 @@ impl Handler {
         // it adds, triaged there. A flow that has ended gets no anchor and no refusal of
         // its own: it designates nothing in force, and the check of the designations
         // answers `core.reference.unknown` after the rights, as for a flow that does not
-        // exist (F20, INV-63).
-        let extension = c
+        // exist (F20, INV-63). In a period that starts before its end the flow is still
+        // designated: `apply` refuses its extension by the same rule, after the rights.
+        let extended = c
             .current
             .as_ref()
-            .filter(|cur| cur["ended"] != true)
-            .and_then(|cur| cur["end"].as_i64())
-            .filter(|&from| extends(from, c.end, c.end_removed));
+            .and_then(|cur| Some((cur["end"].as_i64()?, cur["ended"] == true)))
+            .filter(|&(from, _)| extends(from, c.end, c.end_removed));
+        let extension = extended.and_then(|(from, ended)| (!ended).then_some(from));
+        let ended = extended.is_some_and(|(_, ended)| ended);
         let mut core = Vec::new();
         if let Some(from) = extension {
             core.push(Self::extension_anchor(operation, &c, id, from)?);
@@ -698,6 +713,7 @@ impl Handler {
                 "patch": patch,
                 "end": c.end,
                 "extend": extension,
+                "ended": ended,
                 "triage": c.triage,
             }),
         })
@@ -849,6 +865,9 @@ impl Handler {
             }
             "update" if plan.data["identity_changed"] == true => {
                 return Err(identity_changed(plan.object));
+            }
+            "update" if plan.data["ended"] == true => {
+                return Err(ended_flow(plan.object));
             }
             "update" => {
                 let extension = plan.data["extend"].as_i64();

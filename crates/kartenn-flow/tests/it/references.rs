@@ -912,12 +912,19 @@ async fn no_right_reaches_through_a_hidden_reference(pool: PgPool) {
 async fn an_ended_flow_answers_as_an_absent_one(pool: PgPool) {
     let o = Objects::new(&pool).await;
     let editor = o.holding(WRITE).await;
-    let extend = |x| update(x, json!({ "end": later(30) }));
-    let (_, expected) = o.seen_as(editor, extend(o.far_flow), o.far_flow).await;
-    assert!(!expected.is_empty());
-    for x in [Uuid::now_v7(), o.gone_flow] {
-        let (answer, found) = o.seen_as(editor, extend(x), x).await;
-        assert_eq!(found, expected, "{x}: {answer:?}");
+    // A later end, the end removed, and an update that leaves the end alone.
+    for extra in [
+        json!({ "end": later(30) }),
+        json!({ "end": null }),
+        json!({ "justification": "j" }),
+    ] {
+        let changed = |x| update(x, extra.clone());
+        let (_, expected) = o.seen_as(editor, changed(o.far_flow), o.far_flow).await;
+        assert!(!expected.is_empty(), "{extra}");
+        for x in [Uuid::now_v7(), o.gone_flow] {
+            let (answer, found) = o.seen_as(editor, changed(x), x).await;
+            assert_eq!(found, expected, "{extra}, {x}: {answer:?}");
+        }
     }
 }
 

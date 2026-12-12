@@ -400,6 +400,46 @@ async fn acceptance_of_req_011_4_an_ended_flow_is_not_extended(pool: PgPool) {
     assert_eq!(rules(&absent), ["core.reference.unknown"]);
 }
 
+/// REQ-011-4, in a changeset whose period starts before the end of a flow that has ended
+/// since: the flow is in force at the start of the period, and the check of the
+/// designations lets it through. A later end, `end: null`: refused by the rule of an
+/// ended flow all the same (`core.reference.unknown`), the flow keeps its end.
+#[kartenn_testing::pg_test]
+async fn an_ended_flow_is_not_extended_from_a_period_before_its_end(pool: PgPool) {
+    let env = Env::new(&pool).await;
+    let prod = env.address("10.1.0.0/24", "10.1.0.1", "prod").await;
+    let dev = env.address("10.2.0.0/24", "10.2.0.1", "dev").await;
+    let end: String = sqlx::query_scalar(
+        "SELECT to_char((now() + interval '2 seconds') AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let mut fields = env.fields(prod, dev).await;
+    fields["end"] = Value::String(end);
+    env.applied(vec![flow("request", fields)]).await;
+    let id = flow_from(&pool, prod).await;
+    let (start, stored): (i64, OffsetDateTime) = sqlx::query_as(
+        "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint, upper(valid_period)
+           FROM flow.flow WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    for days in [Some(30), None] {
+        let mut request = env.request(env.author, vec![extend(id, days)]);
+        request.period = Some(kartenn_service::operations::PeriodSpec { start, end: None });
+        let outcome = kartenn_service::submit(&env.store, &Unrestricted, &request, MAX_OPERATIONS)
+            .await
+            .unwrap();
+        assert_eq!(rules(&outcome), ["core.reference.unknown"], "{days:?}");
+        assert_eq!(end_of(&pool, id).await, Some(stored), "{days:?}");
+    }
+}
+
 /// REQ-011-6: under an active policy `flow.created ≥ 1`, an automatic extension waits for
 /// an approval, as a creation.
 #[kartenn_testing::pg_test]

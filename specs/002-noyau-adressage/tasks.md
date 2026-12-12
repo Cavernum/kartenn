@@ -866,6 +866,23 @@ voir [`../README.md`](../README.md). « verify » = commande ou test qui prouve 
     - choix : l'état `ended` de la complétion est gardé, pour ne pas ancrer la portion
       ajoutée d'un flux terminé ; l'alerte de la maquette, une information et non un
       refus du serveur, perd son code plutôt que d'afficher `core.reference.unknown`
+    - revue (2026-12-12) : dans un changeset dont la période commence avant la fin d'un
+      flux terminé depuis, le flux reste désigné ; sa prolongation (fin plus tardive ou
+      `end: null`) rendait `changeset.operation.no_version` ou s'appliquait sans rien
+      prolonger. `apply` la refuse, après les droits, par `core.reference.unknown`
+      (`ended_flow`, donnée `ended` du plan) ; test
+      `an_ended_flow_is_not_extended_from_a_period_before_its_end`. `PATCH` sur un flux
+      terminé : 428 puis 404, mêmes octets qu'un flux absent
+      (`a_patch_of_an_ended_flow_answers_as_an_absent_one`) ; `interfaces.md` et le
+      `verify` de la 017-18 corrigés ; `end: null` et une mise à jour sans `end` ajoutés
+      à `an_ended_flow_answers_as_an_absent_one`
+    - choix : le module rend la règle du noyau `core.reference.unknown` plutôt qu'une
+      règle propre, pour qu'un flux terminé n'ait qu'une réponse (option A)
+    - reste : la complétion écrit `current` (dont `end`, `ended`) dans le corps de
+      l'opération avant les droits, à vérifier si ce corps est servi (inscrit à la
+      006-33g3b2) ; qui détient `flow.edit` sans lire le flux distingue par ce refus
+      un flux terminé depuis le début de la période, même classe que l'oracle laissé
+      à la tâche 31 (29d3)
   - [x] 29d4. `kartenn-policy` : parcours de ses 22 types, dont chaque champ de `Fields`
     (`objects.rs` 26 à 91), `axis.update`, `matrix.set` et `infer.rs` (729 à 820), et
     fuites — verify : `k-check -p kartenn-policy`
