@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use http_body_util::Limited;
@@ -256,6 +256,32 @@ pub(crate) fn peer(request: &Request) -> Option<IpAddr> {
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|ConnectInfo(peer)| peer.ip())
+}
+
+/// The cache of `/v1` (006/H25), outside every layer that may answer: a response that
+/// states no `Cache-Control` of its own (a read without tag, a refusal, a problem) is
+/// `private, no-cache`, so that none is left to a heuristic freshness (RFC 9111 §4.2.2);
+/// any answer to the logout tells the browser to drop what it stored of the origin
+/// (`Clear-Site-Data`), a refusal of an outer layer included.
+pub async fn cache(request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let v1 = path == "/v1" || path.starts_with("/v1/");
+    let logout = path == "/v1/auth/logout";
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    if v1 && !headers.contains_key(header::CACHE_CONTROL) {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static(crate::dated::LIVE),
+        );
+    }
+    if logout {
+        headers.insert(
+            HeaderName::from_static("clear-site-data"),
+            HeaderValue::from_static(crate::dated::CLEAR_CACHE),
+        );
+    }
+    response
 }
 
 /// Layer 3: no response headers within the delay → 503 `unavailable`.

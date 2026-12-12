@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Request, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode, Uri, header};
+use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use kartenn_auth::oidc::{Callback, LOGIN_COOKIE, LOGIN_WITHIN, SESSION_COOKIE, Session};
 use kartenn_core::audit::rfc3339;
@@ -260,21 +260,7 @@ async fn breakglass(
     tag = "authentication",
     responses((status = 303, description = "To the end-session endpoint of the issuer, or `/`."))
 )]
-async fn logout(authenticator: State<Arc<dyn Authenticator>>, request: Request) -> Response {
-    let mut response = end_session(authenticator, request).await;
-    // 006/H25: whatever the answer, nothing stored for the caller who leaves outlives
-    // the logout in the caches of the browser.
-    response.headers_mut().insert(
-        HeaderName::from_static("clear-site-data"),
-        HeaderValue::from_static(crate::dated::CLEAR_CACHE),
-    );
-    response
-}
-
-async fn end_session(
-    State(authenticator): State<Arc<dyn Authenticator>>,
-    request: Request,
-) -> Response {
+async fn logout(State(authenticator): State<Arc<dyn Authenticator>>, request: Request) -> Response {
     let source = authn::source(authn::client(&request), request.headers());
     let (Some(principal), Some(session)) = (
         request.extensions().get::<Principal>().cloned(),

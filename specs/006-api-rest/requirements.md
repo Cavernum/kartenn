@@ -118,8 +118,10 @@ auteurs tels que les identités les lisent au présent (REQ-004-33), n'est jamai
 l'amendement suivant).*
 *Amendée par H25 (006-34, 2026-12-11) : plus aucune lecture n'est `immutable`, son corps
 dépendant des droits que l'appelant tient maintenant ; la déconnexion vide le cache.*
-kartenn doit marquer toute réponse de lecture `private, no-cache` et lui donner un ETag,
-quelles que soient ses dates, passé figé compris ; une requête conditionnelle doit
+kartenn doit marquer toute réponse de lecture `private, no-cache`, quelles que soient
+ses dates, passé figé compris, et donner un ETag à la lecture d'un objet, d'une page,
+d'un historique et du dictionnaire ; toute réponse de `/v1` qui ne pose aucun
+`Cache-Control` doit recevoir `private, no-cache` ; une requête conditionnelle doit
 recevoir 304 seulement si l'appelant recevrait aujourd'hui les mêmes octets, et le refus
 qu'il recevrait sans condition sinon ; la réponse de la déconnexion doit porter
 `Clear-Site-Data: "cache"`. [H4, H25, RFC 9111 §5.2.2.4 et §5.2.2.7, RFC 9110 §13.1.2 et
@@ -134,7 +136,8 @@ Acceptation :
   de l'un vaut à l'autre un 200 avec son propre corps.
 - Un appelant dont le droit est retiré relit avec son ETag : le refus d'une lecture sans
   condition, jamais 304.
-- `POST /v1/auth/logout` répond avec `Clear-Site-Data: "cache"`.
+- `POST /v1/auth/logout` répond avec `Clear-Site-Data: "cache"`, refusé ou non.
+- Aucun `GET` du contrat ne répond sans `Cache-Control`.
 
 #### REQ-006-7 — Pagination par curseur
 kartenn doit paginer toute liste par curseur opaque, 100 éléments par défaut et 1 000 au

@@ -1681,7 +1681,8 @@ routeur complet, sauf mention « vrai TCP ».
   - où : `crates/kartenn-rest/src/summary.rs` (27-31, 83), `specs/006-api-rest/decisions.md`
     (H23)
 - [ ] 34. Cache des réponses qui dépendent des droits (découpée le 2026-12-12 : 34a
-  serveur, 34b shell et SDK ; sécurité, antérieur à la 33a, relevé par sa revue) : `FROZEN` (`private, immutable`, un an, `dated.rs:30`) s'applique
+  serveur, 34b shell et SDK ; sécurité, antérieur à la 33a, relevé par sa revue) :
+  `FROZEN` (`private, immutable`, un an, `dated.rs:30`) s'applique
   à des corps qui dépendent des droits de l'appelant « maintenant » (porte de l'objet,
   lot de la 31, résumés de la 33a), et aucune réponse ne porte `Vary` sur
   l'authentification. Après un retrait de droit, le navigateur garde l'ancien corps un
@@ -1723,6 +1724,16 @@ routeur complet, sauf mention « vrai TCP ».
     `rest/tests/it/dated.rs` `the_frozen_past_is_revalidated_as_any_read` (remplace
     `immutable_only_beyond_the_bound`) ; `dated.rs` (unité) ; `rest/tests/it/labels.rs`
     (`as_of` passé) ; `rest/tests/it/sessions.rs` (en-tête de la déconnexion).
+    Passe de revue (2026-12-12) : `transport.rs` `cache`, couche sous l'identifiant de
+    requête (`lib.rs`), pose `private, no-cache` sur toute réponse de `/v1` sans
+    `Cache-Control` et `Clear-Site-Data: "cache"` sur toute réponse à la déconnexion
+    (`auth.rs` ne le pose plus) ; H25 complétée (défaut du transport, à confirmer ;
+    `ETag` seulement là où il existe ; lot de propriétés sans `ETag`, H23) ; REQ-006-6
+    et design (« Pile de couches », 1 bis) alignés. Tests :
+    `rest/tests/it/contract.rs` `every_read_of_the_contract_states_its_cache` (chaque
+    `GET` du contrat, sans directive refusé) ; `rest/tests/it/sessions.rs`
+    (`a_breakglass_session_is_refused_after_one_hour` : déconnexion refusée sans session
+    et session expirée, déconnexion d'une session de secours).
     choix : `Moment::frozen()` et le paramètre `bound` de `Dates::at` gardés (une
     quarantaine d'appels dans six crates), bien que plus rien ne les lise hors des
     tests ; `"cache"` seul, ni `"storage"` ni `"cookies"` ; en-tête sur les refus de la
@@ -1732,20 +1743,21 @@ routeur complet, sauf mention « vrai TCP ».
     reste : budgets de navigation dans le passé (D14, H15 : `http.read-past`,
     `rbac.read-past`, bancs web) à remesurer par la session principale, une lecture au
     passé coûtant désormais un aller-retour conditionnel et la lecture complète côté
-    serveur ; retirer `Moment::frozen` et `bound` si rien ne les reprend ; prise en
-    charge de `Clear-Site-Data: "cache"` par navigateur non vérifiée
-    (`docs/reference/api-http.md`) ; les réponses de `/v1` qui ne passent pas par
-    `dated::respond` et ne posent aucun `Cache-Control` (non recensées ici) restent sans
-    directive, donc ouvertes à une fraîcheur heuristique (RFC 9111 §4.2.2) : un défaut
-    posé par le transport serait à arbitrer ; une page lue sans aucun droit répond 200 vide plutôt
-    qu'un refus (constaté par le test, comportement antérieur).
+    serveur ; `Moment::frozen` et le paramètre `bound` de `Dates::at`, sans lecteur, à
+    retirer ; prise en charge de `Clear-Site-Data: "cache"` par navigateur non vérifiée,
+    et numérotation des sections de Clear Site Data à recouper à la source (lue par un
+    résumé, `docs/reference/api-http.md`) ; à vérifier, `labels.rs` (349-388) : le
+    cache d'instance du dictionnaire, indexé par `rights.key()`, suit-il un retrait de
+    droit dans sa fenêtre `KEPT` (60 s) ; le défaut du transport à confirmer par
+    l'utilisateur (H25) ; une page lue sans aucun droit répond 200 vide plutôt qu'un
+    refus (constaté par le test, comportement antérieur).
   - [ ] 34b. Shell et SDK : la déconnexion ne laisse rien du cache, et le client ne sert
     plus une lecture datée sans revalidation — le cache de requêtes du SDK est vidé à la
     déconnexion (et à toute fin de session : 401 en cours d'usage, nouvelle connexion
-    sous une autre identité) ; les clés datées (`isImmutable`, `IMMUTABLE` :
-    `staleTime: Infinity`, 30 min en mémoire) suivent la fraîcheur de leur famille et
-    sont revalidées (304) au lieu d'être tenues pour immuables, ou l'écart est arbitré
-    et écrit dans l'ADR 0037 ; la description OpenAPI de `POST /v1/auth/logout` nomme
+    sous une autre identité) ; décision (session principale, à confirmer par
+    l'utilisateur, à écrire dans l'ADR 0037) : les clés datées (`isImmutable`,
+    `IMMUTABLE` : `staleTime: Infinity`, 30 min en mémoire) suivent la fraîcheur de leur
+    famille et sont revalidées (304), plus de `staleTime: Infinity` ; la description OpenAPI de `POST /v1/auth/logout` nomme
     `Clear-Site-Data: "cache"` et le schéma du SDK est régénéré ; les specs 007 et 021
     qui citent le passé `immutable` sont alignées sur H25 — verify : `k-web2-check
     --base main` (Vitest : après `logout`, le cache de requêtes est vide ; une clé datée

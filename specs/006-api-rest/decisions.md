@@ -635,18 +635,33 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   `{id}` d'un lié illisible (H23), lot de propriétés, espaces d'un dictionnaire, opérations
   masquées (H24). Deux fuites en découlaient : après un retrait de droit, le navigateur
   resservait l'ancien corps un an sans rien demander au serveur (RFC 8246 §2 : pendant
-  sa fraîcheur, le client ne revalide pas) ; sur un navigateur partagé, un second
+  sa fraîcheur, le client « SHOULD NOT » envoyer de requête conditionnelle) ; sur un navigateur partagé, un second
   utilisateur recevait du cache le corps calculé pour le premier (`private` n'écarte que
   les caches partagés, RFC 9111 §5.2.2.7, pas le cache d'un navigateur que deux
   personnes utilisent tour à tour, et aucun `Vary` ne distingue leurs sessions).
 - Décision : **revalidation et purge.**
-  1. Tout corps qui dépend des droits est servi `Cache-Control: private, no-cache` avec
-     son `ETag`, quelles que soient ses dates. Plus aucune lecture de `/v1` n'est
-     `immutable` ni ne porte de `max-age` : objets, pages, historiques, lots, fenêtres,
-     dictionnaire de libellés (`private, max-age=86400` à `as_of` passé jusqu'ici,
-     ADR 0040). Chaque usage d'une réponse stockée revalide ; le serveur rejuge alors
-     les droits et ne répond 304 qu'à qui recevrait aujourd'hui les mêmes octets.
-  2. La déconnexion vide le cache : la réponse de `POST /v1/auth/logout` porte
+  1. Tout corps qui dépend des droits est servi `Cache-Control: private, no-cache`,
+     quelles que soient ses dates, avec son `ETag` là où la lecture en a déjà un. Plus
+     aucune lecture de `/v1` n'est `immutable` ni ne porte de `max-age` : objets, pages,
+     historiques, lots, fenêtres, dictionnaire de libellés (`private, max-age=86400` à
+     `as_of` passé jusqu'ici, ADR 0040). Chaque usage d'une réponse stockée revalide ;
+     le serveur rejuge alors les droits et ne répond 304 qu'à qui recevrait aujourd'hui
+     les mêmes octets.
+  2. **Défaut du transport** (décidé par la session principale sur délégation de
+     l'utilisateur, **à confirmer**) : une couche pose `private, no-cache` sur toute
+     réponse de `/v1` qui ne pose aucun `Cache-Control` (une vingtaine de lectures sans
+     étiquette : changeset et différentiel, brouillons, droits, capacités, imports,
+     règles, arbre ; et tout refus ou problème), une fois pour toutes plutôt que route
+     par route. Les réponses qui posent le leur (`no-store` des secrets, du flux
+     d'événements et des vérifications ; `no-cache` du contrat) le gardent. Un test de
+     garde parcourt les `GET` du contrat et refuse une réponse sans directive.
+  3. L'`ETag` n'est exigé que là où il existe déjà (objet, page, historique,
+     dictionnaire). Une lecture sans étiquette sous `no-cache` est revalidée par une
+     requête sans condition, qui retransfère le corps : rien n'est resservi sans le
+     serveur. Le lot de propriétés reste **sans `ETag`** (H23 : l'empreinte de 200
+     objets, qu'aucun client ne rejoue) ; H25 ne revient pas sur ce rejet, le lot est
+     `private, no-cache` seul.
+  4. La déconnexion vide le cache : toute réponse à `POST /v1/auth/logout` porte
      `Clear-Site-Data: "cache"`, et le client vide son propre cache (SDK, 006-34b).
   Restent hors de la décision, parce que leur corps ne dépend d'aucun droit : les
   ressources statiques de l'interface (`/assets/*` au nom haché, `public, immutable`) et
@@ -690,8 +705,10 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   - Seul le type `"cache"` est demandé : `"cookies"` est déjà traité par le retrait du
     cookie de session (005), `"storage"` effacerait les préférences locales du shell,
     qui ne contiennent pas de données du SI.
-  - L'en-tête accompagne toute réponse de la route de déconnexion, refus compris (une
-    session déjà expirée) : vider un cache ne révèle ni ne détruit rien.
+  - L'en-tête accompagne toute réponse à la déconnexion, refus compris (aucune session,
+    session expirée ou de secours, refus d'une couche extérieure) : il est posé par la
+    couche de cache du transport, pas par la route ; vider un cache ne révèle ni ne
+    détruit rien.
   - Le passé figé (borne `T`, H4) reste calculé : il dit que les assertions lues ne
     changeront plus, ce qui n'allonge plus aucun cache.
 - Coût : une lecture au passé n'est plus servie sans requête ; elle coûte un aller-retour
@@ -704,7 +721,8 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   lecture retransfère son corps).
 - Décidé par : l'utilisateur (2026-12-11), arbitrage rapporté par la session principale ;
   portée exacte (dictionnaire compris), type `"cache"` seul et en-tête sur les refus :
-  Claude.
+  Claude, acceptés à la revue (2026-12-12) ; défaut du transport : session principale,
+  sur délégation, à confirmer par l'utilisateur.
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,

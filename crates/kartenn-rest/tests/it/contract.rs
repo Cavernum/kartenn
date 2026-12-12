@@ -863,6 +863,61 @@ async fn read(app: &axum::Router, path: &str) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
+/// 006/H25, REQ-006-6: no `GET` of the contract answers without a `Cache-Control` —
+/// `private` wherever the body depends on the rights, read or refused; a route that sets
+/// none of its own takes that of the transport (task 006-34a).
+#[kartenn_testing::pg_test]
+async fn every_read_of_the_contract_states_its_cache(pool: PgPool) {
+    let app = app(&pool, Uuid::now_v7(), Settings::default());
+    let document = reference();
+    let paths = document["paths"].as_object().unwrap();
+    let mut read = 0;
+    for (path, item) in paths {
+        // The probes, outside `/v1`, show nothing that depends on a right.
+        if item.get("get").is_none() || !path.starts_with("/v1/") {
+            continue;
+        }
+        // Each parameter of the path as an identifier that names nothing.
+        let uri: String = path
+            .split('/')
+            .map(|part| {
+                if part.starts_with('{') {
+                    Uuid::nil().to_string()
+                } else {
+                    part.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        let response = app
+            .clone()
+            .oneshot(common::bearer(
+                Request::get(&uri).body(Body::empty()).unwrap(),
+            ))
+            .await
+            .unwrap();
+        let cache = response
+            .headers()
+            .get("cache-control")
+            .unwrap_or_else(|| panic!("{uri} ({}): no Cache-Control", response.status()))
+            .to_str()
+            .unwrap();
+        // The contract itself depends on no right.
+        let private = cache.contains("private") || cache == "no-store";
+        assert!(
+            private || path == "/v1/openapi.json",
+            "{uri} ({}): {cache}",
+            response.status()
+        );
+        assert!(
+            !cache.contains("immutable") && !cache.contains("max-age"),
+            "{uri}: {cache}"
+        );
+        read += 1;
+    }
+    assert!(read > 50, "the reads of the contract: {read}");
+}
+
 /// A business module of the build, without routes.
 #[derive(Debug)]
 struct Inventory;

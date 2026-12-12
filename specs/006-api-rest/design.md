@@ -63,6 +63,7 @@ De l'extérieur vers la route :
 
 | # | Couche | Effet |
 |---|---|---|
+| 1 bis | Cache de `/v1` (H25) | au retour : `Cache-Control: private, no-cache` si la réponse n'en pose pas ; `Clear-Site-Data: "cache"` sur toute réponse à la déconnexion |
 | 1 | Identifiant de requête et trace | UUID v7 toujours généré (un identifiant entrant n'est jamais repris), en-tête `Request-Id` en réponse ; `traceparent` selon REQ-012-7 ; `RequestContext` |
 | 2 | Délestage | `LoadShed` à l'extérieur de `ConcurrencyLimit` (dans l'autre ordre, `poll_ready` attend au lieu de refuser) ; `Overloaded` → 503 `Retry-After` par `HandleErrorLayer` |
 | 3 | Délai | `TimeoutLayer::with_status_code(503)`, 30 s par défaut jusqu'aux en-têtes de réponse ; `RequestBodyTimeoutLayer` pour la lecture du corps |
@@ -561,8 +562,15 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
   l'étiquette couvre les octets servis. Un 304 n'apprend donc rien de plus qu'un 200, et
   un appelant refusé reçoit son refus quelle que soit sa condition (RFC 9110 §13.2.1).
   Le dictionnaire (`/v1/labels`) suit la même règle, `Vary: Accept-Language` en plus.
-- **Déconnexion (H25)** : toute réponse de `POST /v1/auth/logout`, refus compris, porte
-  `Clear-Site-Data: "cache"` (`dated::CLEAR_CACHE` ; Clear Site Data §3.1, §4.2.3) : le
+- **Défaut du transport (H25)** : la couche `transport::cache`, juste sous l'identifiant
+  de requête et donc autour de toute couche qui peut répondre, pose `private, no-cache`
+  sur toute réponse de `/v1` sans `Cache-Control` (lectures sans étiquette, refus,
+  problèmes) ; une réponse qui pose le sien (`no-store`, contrat) le garde. Elle
+  n'ajoute pas d'`ETag` : le lot de propriétés n'en a pas (H23). Garde :
+  `every_read_of_the_contract_states_its_cache` parcourt les `GET` du contrat.
+- **Déconnexion (H25)** : toute réponse à `POST /v1/auth/logout`, refus compris, porte
+  `Clear-Site-Data: "cache"` (`dated::CLEAR_CACHE`, posé par `transport::cache` ; Clear
+  Site Data §3.1, §4.2.3) : le
   navigateur retire ce qu'il a stocké pour l'origine. Défense en profondeur, honorée en
   HTTPS seulement (§4.2), prise en charge par navigateur non vérifiée ; la garantie reste
   `no-cache`. Le client vide aussi son cache en mémoire (SDK, 006-34b).
