@@ -37,6 +37,7 @@
   - button "Brouillon 0 opération"
   - button "Liste des brouillons"
   - button "Compte de Camille Martin"
+- status
 - main:
   - heading /Flux flux-\d+/ [level=1]
   - region /flux-\d+/:
@@ -47,12 +48,7 @@
     - status:
       - paragraph: "/Information : Ce flux a pris fin le \\d+-\\d+-\\d+ : il ne se prolonge plus\\./"
       - list:
-        - listitem:
-          - text: Une nouvelle demande pré-remplie le renouvelle, avec son dossier.
-          - button "Copier flow.update.ended":
-            - text: ""
-            - code: flow.update.ended
-          - status
+        - listitem: Une nouvelle demande pré-remplie le renouvelle, avec son dossier.
     - tablist "Sections de la fiche":
       - tab "Évaluations 0" [selected]
       - tab "Historique 3"

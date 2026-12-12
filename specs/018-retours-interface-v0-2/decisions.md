@@ -147,7 +147,7 @@ de l'API ; il n'y a pas encore d'utilisateurs.
 ## R11 — Codes internes toujours visibles (repris par la 021)
 - Décision : l'interface affiche toujours le code technique à côté du message lisible :
   slug du `type` d'un Problem Details, identifiants de règles des violations
-  (`import.unknown-reference`, `flow.update.ended`…), règles des anomalies, règle
+  (`import.unknown-reference`, `flow.update.identity`…), règles des anomalies, règle
   décisive d'un verdict. Le message peut venir du dictionnaire (R19) ; le code est
   toujours montré.
 - Côté serveur (018) : les codes sont déjà servis (`type`, `violations[].rule`,

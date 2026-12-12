@@ -1505,6 +1505,11 @@ routeur complet, sauf mention « vrai TCP ».
         placement, opérations des droits sous `core.rbac.read` — verify :
         `k-check -p kartenn-rest rendered` (appelants à portée d'un domaine : création
         en attente lisible dans le sien, masquée dans l'autre ; objet fermé depuis)
+        - à couvrir (revue de la 002-29d5, 2026-12-12, à vérifier) : la complétion d'un
+          `flow.update` écrit `current` (extrémités, service, entité, `end`, `ended` du
+          flux) dans le corps de l'opération avant les droits
+          (`crates/kartenn-flow/src/handler.rs`, `complete`) ; fuite possible si ce
+          corps est servi à l'auteur d'un changeset refusé ou en attente
         - où : `rest/src/rendered.rs`, `summary.rs` (`Summaries::read`, `or_closed`,
           `readable_placed`), `rest/src/rights.rs` (≈ 79, `core.rbac.read`),
           l'autorisateur (`kartenn-service/src/authz.rs`, `PgAuthorizer::visibility`) ;

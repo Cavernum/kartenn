@@ -222,7 +222,8 @@ sous-agents d'implémentation à la fois (CLAUDE.md).
   garde l'ancienne fin et signale la prolongation en attente), absente d'un flux
   terminé — REQ-017-25, 23 — verify : Vitest (corps `FlowPatch` à fin plus tardive,
   202 → lien vers le changeset, « Prolonger » absent d'un flux `expired`,
-  `flow.update.ended` affiché si forcé)
+  le refus d'un `PATCH` forcé sur un flux terminé, 404 comme pour un flux absent,
+  affiché ; la règle `flow.update.ended` est retirée, tâche 002-29d5)
   où : design « Flux, fiche, onglet » (paragraphe « Prolonger ») ; contrat du `PATCH`
   après 011-13 ; pré-vérification de la tâche 17
   dépend de : 1, 17, 011-13

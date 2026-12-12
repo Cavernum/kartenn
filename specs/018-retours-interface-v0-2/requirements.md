@@ -277,7 +277,7 @@ tenir en p95 < 50 ms serveur à 10⁶ objets. [Q-018-8, D14]
 
 Acceptation :
 - `GET /v1/machines?q=web` ne rend jamais une machine non lisible ; banc sous 50 ms.
-- `GET /v1/rules` contient `import.unknown-reference` et `flow.update.ended`.
+- `GET /v1/rules` contient `import.unknown-reference` et `flow.update.identity`.
 
 ### E. Évolution différée
 

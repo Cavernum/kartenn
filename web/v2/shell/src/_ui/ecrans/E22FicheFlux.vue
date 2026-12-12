@@ -293,7 +293,6 @@ const changesetLink = lien("E23", "decision", route.query);
         :items="[
           {
             message: 'Une nouvelle demande pré-remplie le renouvelle, avec son dossier.',
-            code: 'flow.update.ended',
           },
         ]"
       />
