@@ -506,9 +506,9 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
   l'historique est celui connu alors : versions assertées à `as_of`, et une version
   retirée après `as_of` rendue avec `asserted_to` `null` — rien de postérieur ne
   transparaît (006-12e). Ses auteurs étant lus dans les identités au présent,
-  l'historique n'est jamais servi `immutable`, même au passé figé : `private, no-cache`
-  et un ETag, pour qu'une pseudonymisation atteigne les caches (exception à REQ-006-6,
-  021-11p2). Les liés d'une version (`parent`, `domain`) sont résumés tels qu'ils étaient
+  l'historique est servi `private, no-cache` avec un ETag même au passé figé, pour
+  qu'une pseudonymisation atteigne les caches (021-11p2 ; depuis H25, la règle de toute
+  lecture, REQ-006-6). Les liés d'une version (`parent`, `domain`) sont résumés tels qu'ils étaient
   au début de cette version (`valid_from`), lisibles aujourd'hui (H23) : un lié renommé ou
   clos depuis garde la clé qu'il avait alors. Écart sous `as_of` (tâche 33i) : l'historique
   d'un objet de module, d'un VLAN ou d'un groupe lit la clé du lié telle qu'assertée à
@@ -548,16 +548,33 @@ Toutes sous `/v1`, sauf les sondes. Collections à plat, objet par UUID.
   `audit purge`) ont leur propre connexion, non bornée. Une transaction commencée à `s`
   est close avant `s + T` ; si `as_of ≤ now() − T − 1 s` (marge d'horloge), aucune
   écriture ne peut plus apparaître à `as_of`. La comparaison se fait avec `now()` de la
-  base, lu avant les données (qui sont alors au moins aussi récentes). Alors :
-  `Cache-Control: private, max-age=31536000, immutable`.
-- Sinon : `private, no-cache`, ETag ; objet : ETag fort `"<version>.<empreinte>"`, la
+  base, lu avant les données (qui sont alors au moins aussi récentes). Le passé figé
+  dit que les assertions lues ne changeront plus ; il n'allonge aucun cache (H25,
+  ci-dessous).
+- **Cache (H25, 006-34a)** : toute lecture, passé figé compris, répond
+  `Cache-Control: private, no-cache` (`dated::LIVE`, seule valeur de
+  `Moment::cache_control`) avec son ETag. Le corps dépend des droits que l'appelant
+  tient maintenant (porte, résumés des liés, lots, espaces du dictionnaire, opérations
+  masquées) : le navigateur le stocke pour lui seul (RFC 9111 §5.2.2.7) et ne s'en sert
+  qu'après une revalidation réussie (§5.2.2.4), où le serveur rejuge les droits. Une
+  route n'atteint `dated::respond` qu'après la porte, le corps de l'appelant construit ;
+  l'étiquette couvre les octets servis. Un 304 n'apprend donc rien de plus qu'un 200, et
+  un appelant refusé reçoit son refus quelle que soit sa condition (RFC 9110 §13.2.1).
+  Le dictionnaire (`/v1/labels`) suit la même règle, `Vary: Accept-Language` en plus.
+- **Déconnexion (H25)** : toute réponse de `POST /v1/auth/logout`, refus compris, porte
+  `Clear-Site-Data: "cache"` (`dated::CLEAR_CACHE` ; Clear Site Data §3.1, §4.2.3) : le
+  navigateur retire ce qu'il a stocké pour l'origine. Défense en profondeur, honorée en
+  HTTPS seulement (§4.2), prise en charge par navigateur non vérifiée ; la garantie reste
+  `no-cache`. Le client vide aussi son cache en mémoire (SDK, 006-34b).
+- Étiquettes : objet : ETag fort `"<version>.<empreinte>"`, la
   version étant l'identifiant du dernier changeset qui l'a modifié (le même que
   `expected`, REQ-004-11) et l'empreinte les 64 premiers bits (16 chiffres hexadécimaux)
   du SHA-256 des octets du corps (H19) ; liste : ETag faible = empreinte du contenu de la
   page. `If-None-Match` (étiquette entière) → 304 sans corps. Le kit des modules
   (`kit::answer`) calcule l'étiquette composite pour toute lecture d'un objet.
-- Même au passé figé, la réponse reste `private` : elle dépend des droits de l'appelant,
-  un cache partagé ne doit jamais la servir à un autre.
+- Rejeté (H25) : `immutable` au passé figé (un droit retiré laissait l'ancien corps
+  servi un an, un second utilisateur du même navigateur le recevait du cache) ; une durée
+  bornée avec `Vary` sur l'authentification ; `no-store`.
 
 ### Curseurs (REQ-006-7, 8)
 

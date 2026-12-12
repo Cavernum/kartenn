@@ -114,17 +114,27 @@ Acceptation :
 #### REQ-006-6 — Cache des lectures
 *Amendée par la 021 (021-11p2, 2026-11-13) : l'historique d'un objet, qui nomme ses
 auteurs tels que les identités les lisent au présent (REQ-004-33), n'est jamais
-`immutable`, même au passé figé : `no-cache` et un ETag.*
-kartenn doit marquer toute réponse de lecture `private` ; une lecture au passé figé doit
-porter un `max-age` long et `immutable` ; toute autre lecture `no-cache` et un ETag,
-et une requête conditionnelle dont l'ETag n'a pas changé doit recevoir 304. [H4,
-RFC 9111 §5.2.2, RFC 8246, RFC 9110 §13]
+`immutable`, même au passé figé : `no-cache` et un ETag (cas particulier, depuis, de
+l'amendement suivant).*
+*Amendée par H25 (006-34, 2026-12-11) : plus aucune lecture n'est `immutable`, son corps
+dépendant des droits que l'appelant tient maintenant ; la déconnexion vide le cache.*
+kartenn doit marquer toute réponse de lecture `private, no-cache` et lui donner un ETag,
+quelles que soient ses dates, passé figé compris ; une requête conditionnelle doit
+recevoir 304 seulement si l'appelant recevrait aujourd'hui les mêmes octets, et le refus
+qu'il recevrait sans condition sinon ; la réponse de la déconnexion doit porter
+`Clear-Site-Data: "cache"`. [H4, H25, RFC 9111 §5.2.2.4 et §5.2.2.7, RFC 9110 §13.1.2 et
+§13.2.1, Clear Site Data §3.1]
 
 Acceptation :
-- Deux lectures au passé figé renvoient le même corps et `immutable`.
-- Une lecture courante relue avec `If-None-Match` → 304 tant que l'objet n'a pas changé,
+- Deux lectures au passé figé renvoient le même corps, le même ETag et
+  `private, no-cache`, jamais `immutable` ni `max-age`.
+- Une lecture relue avec `If-None-Match` → 304 tant que l'objet n'a pas changé,
   200 après un changeset qui le modifie.
-- Un `as_of` plus récent que la borne du passé figé n'est pas `immutable`.
+- Deux appelants aux droits différents lisent la même URL datée : deux ETag, et l'ETag
+  de l'un vaut à l'autre un 200 avec son propre corps.
+- Un appelant dont le droit est retiré relit avec son ETag : le refus d'une lecture sans
+  condition, jamais 304.
+- `POST /v1/auth/logout` répond avec `Clear-Site-Data: "cache"`.
 
 #### REQ-006-7 — Pagination par curseur
 kartenn doit paginer toute liste par curseur opaque, 100 éléments par défaut et 1 000 au

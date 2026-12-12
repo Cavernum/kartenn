@@ -92,8 +92,9 @@ Base du dictionnaire de libellés (spec 018, R9, R21, R22 ; ADR 0040). Complète
 5. ETag fort `"<révision>.<empreinte>"` (forme de 006/H19), l'empreinte couvrant la
    langue servie, les espaces rendus et le filtrage par droits, pour qu'un 304 ne révèle
    rien d'un espace non lu.
-6. `Cache-Control: private, max-age=86400` à `as_of` passé (contenu figé, sauf version du
-   serveur), `private, no-cache` au présent (revalidation par 304).
+6. `Cache-Control: private, no-cache` à toute date (revalidation par 304) : les espaces
+   servis dépendent des droits de l'appelant (006/H25, 2026-12-11 ; `private,
+   max-age=86400` à `as_of` passé auparavant).
 7. `lang` hors grammaire de la §2.1 : 400 `bad-request`. Une plage d'`Accept-Language`
    mal formée est ignorée (le champ vient souvent de l'agent, pas de l'appelant).
    Les étiquettes `grandfathered` ne sont pas admises ; la casse est normalisée en

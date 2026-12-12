@@ -12,7 +12,9 @@ chaque navigation relit ses données, d'où l'attente et les écrans vides. Shel
 plugins lisent les mêmes objets sans rien partager. Le serveur offre déjà de quoi
 revalider à bas coût : ETag fort composite d'un objet (`"<version>.<empreinte>"`, 006/H19),
 ETag faible d'une page, 304 sur `If-None-Match`, lectures datées immuables quand `as_of`
-est passé (`Cache-Control: immutable`, 006). La spec 022 (validée) pousse les changements
+est passé (`Cache-Control: immutable`, 006 ; retiré le 2026-12-11 par 006/H25 : toute
+lecture est `private, no-cache`, le traitement des clés datées du client est à revoir par
+la tâche 006-34b). La spec 022 (validée) pousse les changements
 par SSE (`GET /v1/events`) et décrit le contrat d'invalidation des clients.
 
 Arbitrages de l'utilisateur du 2026-10-23 : D-5 (`@tanstack/query-core` dans le SDK,
