@@ -15,6 +15,7 @@ documentaire du 2026-10-18 ; ce qui n'a pas pu être relu à la source est marqu
 | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) — Problem Details for HTTP APIs | Proposed Standard (2023), remplace RFC 7807 | 2026-10-18 |
 | [RFC 8288](https://www.rfc-editor.org/rfc/rfc8288.html) — Web Linking | Proposed Standard (2017) | 2026-10-18 |
 | [RFC 8246](https://www.rfc-editor.org/rfc/rfc8246.html) — `immutable` | Proposed Standard (2017) | 2026-10-18 |
+| [Clear Site Data](https://www.w3.org/TR/clear-site-data/) — `Clear-Site-Data` | W3C Working Draft (30 novembre 2017) | 2026-12-12 |
 | [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html) (Bearer), [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html) (Basic) | Proposed Standard (2012, 2015) | 2026-10-18 |
 | [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html) (Merge Patch), [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902.html) (JSON Patch), [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535.html) (JSONPath) | Proposed Standard | 2026-10-18 |
 | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html) — dates | Proposed Standard (2002) | 2026-10-18 |
@@ -105,6 +106,38 @@ longues, idempotence, compatibilité), et seulement quand plusieurs guides conco
   §4.3 : revalidation par une requête conditionnelle et une réponse 304.
 - RFC 8246 §2 : `immutable` dit que la réponse ne changera pas pendant sa fraîcheur ; le
   client SHOULD NOT envoyer de requête conditionnelle pendant ce temps.
+
+### Cache et droits : revalidation et purge (relu le 2026-12-12, 006/H25)
+
+- RFC 9111 §5.2.2.4 : sous `no-cache`, la réponse « MUST NOT be used to satisfy any other
+  request without forwarding it for validation and receiving a successful response ».
+  Elle peut être stockée ; c'est son usage qui exige la revalidation.
+- RFC 9111 §5.2.2.7 : sous `private`, « a shared cache MUST NOT store the response ».
+  Rien n'y distingue deux utilisateurs d'un même navigateur : son cache est privé au
+  sens de la RFC.
+- RFC 9110 §13.2.1 : « A server MUST ignore all received preconditions if its response
+  to the same request without those conditions, prior to processing the request content,
+  would have been a status code other than a 2xx (Successful) or 412 (Precondition
+  Failed). » Un refus (401, 403, 404) passe donc avant toute condition : pas de 304 à
+  qui n'a pas, ou plus, le droit.
+- RFC 9110 §13.1.2 : `If-None-Match` utilise la comparaison faible ; §15.4.5 : le serveur
+  qui répond 304 « MUST generate » les champs qu'il aurait envoyés dans le 200, dont
+  `ETag`, `Vary`, `Cache-Control` et `Expires`.
+- Clear Site Data (Working Draft, donc sans force de norme ; les MUST sont ceux du
+  brouillon) :
+  - §3.1 : `Clear-Site-Data = 1#( quoted-string )` ; types `"cache"`, `"cookies"`,
+    `"storage"`, `"executionContexts"` et `"*"` ; « User agents MUST ignore unknown types
+    when parsing the header. » Les guillemets font partie de la valeur.
+  - §3.1 et §4.2.3 : `"cache"` retire les données mises en cache localement pour
+    l'origine de la réponse ; dans le cache réseau, les entrées dont l'hôte « is
+    identical to host ».
+  - §4.2, étape 1 : rien n'est effacé si l'URL de la réponse n'est pas authentifiée a
+    priori (HTTPS).
+  - §3.2 : l'en-tête d'une réponse reçue du réseau est traité avant le rendu (« data
+    MUST be cleared before rendering the response to the user »), si la requête portait
+    des identifiants ; le brouillon ne nomme ni les redirections ni `fetch()`.
+  - §5.2 : l'en-tête n'est pas honoré sur une réponse servie par un service worker.
+  - Prise en charge du type `"cache"` selon les navigateurs : **non vérifiée**.
 
 ### Erreurs (RFC 9457)
 
@@ -257,10 +290,13 @@ choix à trancher.
 3. [N] Cache : toute réponse authentifiée porte `private`. [T] `private, no-cache` avec
    ETag (revalidation, 304) pour les lectures courantes ; ETag dérivé de la version de
    l'objet **et** de ce que l'appelant en voit.
-4. [T] Lecture « à la date X » : une réponse sur un instant système passé ne change plus
-   (le temps système est immuable, D8, ADR 0017) et pourrait porter `max-age` long et
-   `immutable` (RFC 8246), toujours `private`. Pour une date d'application seule, une
-   correction rétroactive reste possible : pas d'`immutable`.
+4. [T] Lecture « à la date X » : les assertions d'un instant système passé ne changent
+   plus (le temps système est immuable, D8, ADR 0017), mais le corps dépend aussi des
+   droits que l'appelant tient maintenant : pas d'`immutable` ni de `max-age`, `private,
+   no-cache` et ETag comme au présent (tranché par 006/H25, 2026-12-11 ; la note
+   proposait d'abord `immutable`). [N] Le refus passe avant la condition (RFC 9110
+   §13.2.1). [T] La déconnexion répond `Clear-Site-Data: "cache"`, défense en profondeur
+   sur un poste partagé.
 5. [N] Concurrence optimiste : `If-Match` sur PATCH et DELETE (412 si l'ETag a changé).
    [T] Obligatoire (428 sinon) ou facultatif ; lien avec les `expected` des opérations
    (REQ-004).

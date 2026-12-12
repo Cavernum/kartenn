@@ -19,9 +19,11 @@ en dépendent, et leurs SDK sont générés de son contrat. Les instances sont s
   comparé par un test au contrat de référence du dépôt.
 - Collections à plat, un objet par UUID ; clé naturelle en filtre ; objets complets avec
   un résumé des objets liés ; ni `fields=` ni `expand=`.
-- Lectures datées par `valid_at` et `as_of` ; une lecture au passé figé (au-delà de la
-  durée maximale d'une transaction d'écriture) est `immutable`, les autres `no-cache` et
-  ETag.
+- Lectures datées par `valid_at` et `as_of` ; toute lecture est `private, no-cache` avec
+  un ETag. Amendé le 2026-12-11 (006/H25) : une lecture au passé figé (au-delà de la
+  durée maximale d'une transaction d'écriture) était `immutable` ; son corps dépendant
+  des droits que l'appelant tient maintenant, elle est revalidée comme les autres, et la
+  déconnexion vide le cache du navigateur (`Clear-Site-Data: "cache"`).
 - Listes par curseur opaque signé (HMAC du trousseau), sans total ; filtres en
   paramètres conjonctifs, et méthode `QUERY` (RFC 10008) pour les filtres longs.
 - Écritures par `POST /v1/changesets` et par routes de ressource qui enveloppent un

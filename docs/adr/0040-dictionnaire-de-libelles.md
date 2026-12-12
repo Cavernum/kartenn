@@ -65,7 +65,9 @@ fermée). Décisions R19 à R24 de la 018. Sources : note
    des libellés compilés (calculée au démarrage), forme la révision. ETag
    `"<révision>.<empreinte du corps>"` (forme de 006/H19), l'empreinte couvrant langue,
    espaces et filtrage. `valid_at` et `as_of` comme toute lecture ; `Cache-Control:
-   private, max-age=86400` pour une lecture à `as_of` passé, `no-cache` au présent.
+   private, no-cache` à toute date. Amendé le 2026-12-11 (006/H25) : une lecture à
+   `as_of` passé portait `private, max-age=86400` ; les espaces servis dépendant des
+   droits de l'appelant, elle est revalidée comme au présent.
 
 6. **Invalidation (R23).** Le changeset qui incrémente la révision écrit dans l'outbox
    `org.kartenn.labels.changed` ; le flux `GET /v1/events` (spec 022) le remet à toute

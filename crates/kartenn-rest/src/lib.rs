@@ -208,5 +208,7 @@ pub fn router_with_web(
         .layer(from_fn_with_state(transport.clone(), transport::delay))
         .layer(from_fn_with_state(in_flight, quota::shed))
         .layer(CatchPanicLayer::custom(panicked))
+        // 006/H25: no response of `/v1` without a `Cache-Control`, whichever layer answers.
+        .layer(from_fn(transport::cache))
         .layer(from_fn_with_state(transport, request_id::layer))
 }

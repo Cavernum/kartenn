@@ -10,7 +10,8 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
 - H1 périmètre : conventions et toute la surface existante (002 à 005, 012).
 - H2 écritures : `POST /changesets` et routes par ressource enveloppant un changeset.
 - H3 URL : `/v1/<collection>/{uuid}`, clé naturelle en filtre, liens.
-- H4 dates : `valid_at`, `as_of` en RFC 3339 ; passé `immutable`, présent `no-cache` + ETag.
+- H4 dates : `valid_at`, `as_of` en RFC 3339 ; toute lecture `private, no-cache` + ETag
+  (le passé n'est plus `immutable`, H25).
 - H5 pagination : curseur signé, 100 / 1000, sans total.
 - H6 filtres : paramètres en conjonction ; `QUERY` (RFC 10008) pour les filtres longs.
 - H7 erreurs : RFC 9457, liste complète pour un même type, le plus pertinent sinon.
@@ -36,6 +37,8 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
 - H24 opérations rendues : une opération d'un changeset qui touche un objet illisible
   par le lecteur est servie masquée (`{"masked": true}`), les autres telles qu'écrites,
   références résumées ; schéma de réponse distinct de celui des requêtes ; seule la lecture démasque.
+- H25 cache et droits : tout corps qui dépend des droits est `private, no-cache` avec son
+  ETag, à toute date ; la déconnexion vide le cache (`Clear-Site-Data: "cache"`, SDK).
 
 ## H1 — Périmètre
 - Décision : **conventions transverses et toute la surface existante** : erreurs,
@@ -85,6 +88,9 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
 - Décidé par : recommandation acceptée
 
 ## H4 — Lectures datées et cache
+- Amendée par H25 (2026-12-11) : plus aucune lecture n'est `immutable` ; le passé, figé
+  ou non, est servi `private, no-cache` avec son ETag, comme le présent. Le reste (dates,
+  borne du passé figé, gel du curseur) tient.
 - Décision : **paramètres `valid_at` et `as_of`** (REQ-004, couple bitemporel) sur toute
   lecture et toute liste, en RFC 3339 avec décalage obligatoire (`Z` ou `±hh:mm`) ;
   absents, ils valent maintenant. Cache selon le temps système :
@@ -621,6 +627,102 @@ briques des specs 002 à 005 et 012 ; ce que la 005 laisse à la couche HTTP (fi
   l'emplacement qu'elle nomme (sans migration). Limite : la création d'un objet déplacé
   depuis reste lue à son emplacement d'alors. Écarté pour l'instant : journaliser la
   correspondance (schéma), inscrit après la v0.2 (tâche 006-44).
+
+## H25 — Cache des corps qui dépendent des droits (amende H4 et REQ-006-6 ; 006-34)
+- Constat (revue de la 33a, antérieur à elle) : H4 servait une lecture au passé figé
+  `private, max-age=31536000, immutable`. Or le corps d'une lecture, même datée, dépend
+  des droits que l'appelant tient **maintenant** : porte de l'objet, résumé réduit à
+  `{id}` d'un lié illisible (H23), lot de propriétés, espaces d'un dictionnaire, opérations
+  masquées (H24). Deux fuites en découlaient : après un retrait de droit, le navigateur
+  resservait l'ancien corps un an sans rien demander au serveur (RFC 8246 §2 : pendant
+  sa fraîcheur, le client « SHOULD NOT » envoyer de requête conditionnelle) ; sur un navigateur partagé, un second
+  utilisateur recevait du cache le corps calculé pour le premier (`private` n'écarte que
+  les caches partagés, RFC 9111 §5.2.2.7, pas le cache d'un navigateur que deux
+  personnes utilisent tour à tour, et aucun `Vary` ne distingue leurs sessions).
+- Décision : **revalidation et purge.**
+  1. Tout corps qui dépend des droits est servi `Cache-Control: private, no-cache`,
+     quelles que soient ses dates, avec son `ETag` là où la lecture en a déjà un. Plus
+     aucune lecture de `/v1` n'est `immutable` ni ne porte de `max-age` : objets, pages,
+     historiques, lots, fenêtres, dictionnaire de libellés (`private, max-age=86400` à
+     `as_of` passé jusqu'ici, ADR 0040). Chaque usage d'une réponse stockée revalide ;
+     le serveur rejuge alors les droits et ne répond 304 qu'à qui recevrait aujourd'hui
+     les mêmes octets.
+  2. **Défaut du transport** (décidé par la session principale sur délégation de
+     l'utilisateur, **à confirmer**) : une couche pose `private, no-cache` sur toute
+     réponse de `/v1` qui ne pose aucun `Cache-Control` (une vingtaine de lectures sans
+     étiquette : changeset et différentiel, brouillons, droits, capacités, imports,
+     règles, arbre ; et tout refus ou problème), une fois pour toutes plutôt que route
+     par route. Les réponses qui posent le leur (`no-store` des secrets, du flux
+     d'événements et des vérifications ; `no-cache` du contrat) le gardent. Un test de
+     garde parcourt les `GET` du contrat et refuse une réponse sans directive.
+  3. L'`ETag` n'est exigé que là où il existe déjà (objet, page, historique,
+     dictionnaire). Une lecture sans étiquette sous `no-cache` est revalidée par une
+     requête sans condition, qui retransfère le corps : rien n'est resservi sans le
+     serveur. Le lot de propriétés reste **sans `ETag`** (H23 : l'empreinte de 200
+     objets, qu'aucun client ne rejoue) ; H25 ne revient pas sur ce rejet, le lot est
+     `private, no-cache` seul.
+  4. La déconnexion vide le cache : toute réponse à `POST /v1/auth/logout` porte
+     `Clear-Site-Data: "cache"`, et le client vide son propre cache (SDK, 006-34b).
+  Restent hors de la décision, parce que leur corps ne dépend d'aucun droit : les
+  ressources statiques de l'interface (`/assets/*` au nom haché, `public, immutable`) et
+  le contrat OpenAPI (`no-cache`). Les réponses `no-store` le restent.
+- Exigences normatives sur lesquelles la décision s'appuie :
+  - RFC 9111 §5.2.2.4 (<https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.4>) :
+    sous `no-cache`, la réponse « MUST NOT be used to satisfy any other request without
+    forwarding it for validation and receiving a successful response ».
+  - RFC 9111 §5.2.2.7 (<https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.7>) :
+    sous `private`, « a shared cache MUST NOT store the response ».
+  - RFC 9110 §13.2.1 (<https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2.1>) :
+    un serveur « MUST ignore all received preconditions if its response to the same
+    request without those conditions […] would have been a status code other than a 2xx
+    (Successful) or 412 (Precondition Failed) » : un appelant refusé reçoit son refus,
+    jamais un 304.
+  - RFC 9110 §13.1.2 et §15.4.5 : `If-None-Match` se compare faiblement à l'étiquette de
+    la représentation choisie ; le 304 porte les `Cache-Control` et `ETag` qu'aurait
+    portés le 200.
+  - RFC 8246 §2 (<https://www.rfc-editor.org/rfc/rfc8246.html#section-2>) : `immutable`
+    promet que la réponse ne change pas pendant sa fraîcheur ; la promesse est fausse
+    dès que le corps dépend d'un droit révocable.
+  - Clear Site Data, W3C Working Draft du 30 novembre 2017
+    (<https://www.w3.org/TR/clear-site-data/>) : §3.1, grammaire
+    `Clear-Site-Data = 1#( quoted-string )` et type `"cache"` (les données mises en
+    cache localement pour l'origine de la réponse) ; §4.2.3, les entrées du cache réseau
+    dont l'hôte est celui de l'origine sont retirées ; §4.2 étape 1, l'en-tête n'est
+    honoré que sur une URL authentifiée a priori (HTTPS) ; §3.2, il est traité à la
+    réception d'une réponse du réseau, avant son rendu, quand la requête porte des
+    identifiants ; §5.2, pas sur une réponse servie par un service worker.
+- Choix propres à kartenn (ni exigés ni interdits par ces textes) :
+  - La garantie est `no-cache`, pas la purge : `Clear-Site-Data` est un brouillon de
+    travail, honoré seulement en HTTPS, et sa prise en charge par chaque navigateur n'a
+    pas été vérifiée ; il retire
+    du disque des corps qui, de toute façon, ne sont jamais resservis sans revalidation.
+    Une session qui expire sans déconnexion ne purge rien : ses corps restent stockés et
+    inutilisables sans session valide.
+  - Le serveur ne calcule l'étiquette qu'après la porte et sur les octets servis (H19,
+    design « Lectures datées et cache ») : deux appelants qui ne voient pas la même chose
+    n'ont pas la même étiquette, et l'étiquette de l'un ne vaut à l'autre que son propre
+    corps. Aucune route ne répond 304 avant d'avoir jugé les droits.
+  - Seul le type `"cache"` est demandé : `"cookies"` est déjà traité par le retrait du
+    cookie de session (005), `"storage"` effacerait les préférences locales du shell,
+    qui ne contiennent pas de données du SI.
+  - L'en-tête accompagne toute réponse à la déconnexion, refus compris (aucune session,
+    session expirée ou de secours, refus d'une couche extérieure) : il est posé par la
+    couche de cache du transport, pas par la route ; vider un cache ne révèle ni ne
+    détruit rien.
+  - Le passé figé (borne `T`, H4) reste calculé : il dit que les assertions lues ne
+    changeront plus, ce qui n'allonge plus aucun cache.
+- Coût : une lecture au passé n'est plus servie sans requête ; elle coûte un aller-retour
+  conditionnel, et au serveur la lecture complète (le 304 n'économise que le transfert).
+  Les budgets de navigation dans le passé (D14, H15) sont à remesurer.
+- Rejeté : revalidation sans purge (les corps d'un utilisateur parti restent sur le
+  disque d'un poste partagé) ; durée bornée avec `Vary` sur l'authentification (un droit
+  retiré laisse l'ancien corps servi jusqu'à l'échéance, et `Vary: Cookie` ne distingue
+  pas deux états de droits d'une même session) ; `no-store` partout (plus de 304, chaque
+  lecture retransfère son corps).
+- Décidé par : l'utilisateur (2026-12-11), arbitrage rapporté par la session principale ;
+  portée exacte (dictionnaire compris), type `"cache"` seul et en-tête sur les refus :
+  Claude, acceptés à la revue (2026-12-12) ; défaut du transport : session principale,
+  sur délégation, à confirmer par l'utilisateur.
 
 ## Fin de l'entretien
 Plus aucune question ne change les exigences. Restes de la 005 (attributs des cookies,

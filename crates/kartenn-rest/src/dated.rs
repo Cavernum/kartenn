@@ -1,6 +1,13 @@
-//! Dated reads and their cache (spec 006, REQ-006-5, 6; task 006-9): `valid_at` and
-//! `as_of` parsed strictly (RFC 3339 with an offset), `as_of` in the future refused, the
-//! frozen past `immutable`, an `ETag` and `If-None-Match` answered with 304.
+//! Dated reads and their cache (spec 006, REQ-006-5, 6; tasks 006-9, 006-34a):
+//! `valid_at` and `as_of` parsed strictly (RFC 3339 with an offset), `as_of` in the
+//! future refused, every read `private, no-cache` with an `ETag`, and `If-None-Match`
+//! answered with 304.
+//!
+//! No read is `immutable`, not even in the frozen past (006/H25): its body depends on
+//! the rights the caller holds now, so each use of a stored response is revalidated and
+//! the rights judged again. A handler reaches [`respond`] only once it has let the
+//! caller through and built the body they may see, and every tag covers the bytes
+//! served: a 304 says no more than a 200 would (RFC 9110 §13.2.1).
 //!
 //! The frozen past rests on the `transaction_timeout` of the pool: a transaction begun at
 //! `s` ends before `s + T`, so once `as_of ≤ now − T − 1 s` no write can still appear at
@@ -25,13 +32,15 @@ use crate::problem::{Problem, ProblemKind};
 /// The clock margin between kartenn and the database, added to the bound of the writes.
 pub const CLOCK_MARGIN: Duration = Duration::from_secs(1);
 
-/// `Cache-Control` of a read in the frozen past: a year, never revalidated, and still
-/// `private`, since it depends on the rights of the caller (RFC 9111 §5.2.2.7, RFC 8246).
-pub const FROZEN: &str = "private, max-age=31536000, immutable";
-
-/// `Cache-Control` of any other read: stored by the client only, revalidated each time
-/// (RFC 9111 §5.2.2.4).
+/// `Cache-Control` of every read, whatever its dates: stored by the client only (RFC 9111
+/// §5.2.2.7), never used again without a successful revalidation (§5.2.2.4), at which
+/// the rights of the caller are judged again (006/H25).
 pub const LIVE: &str = "private, no-cache";
+
+/// `Clear-Site-Data` of the logout: the browser drops what it stored of the origin in
+/// its caches, the bodies computed for the caller who leaves (006/H25; W3C Clear Site
+/// Data §3.1, §4.2.3).
+pub const CLEAR_CACHE: &str = "\"cache\"";
 
 /// The dates a read asks for; absent, the time of the database.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -141,22 +150,12 @@ pub struct Moment {
 }
 
 impl Moment {
-    /// Whether no write can still appear at `as_of`: the read is the same forever.
+    /// Whether no write can still appear at `as_of`: the assertions read are the same
+    /// forever. The body is not: it also depends on the rights of the caller and on the
+    /// identities read now, so this never lengthens the cache (006/H25).
     #[must_use]
     pub const fn frozen(&self) -> bool {
         self.frozen
-    }
-
-    /// The same moment, never frozen: for a read whose body also depends on the present
-    /// state of something else than the past assertions (the names of the authors of a
-    /// history, read from the identities now, REQ-004-33), revalidated each time whatever
-    /// its `as_of`.
-    #[must_use]
-    pub const fn live(self) -> Self {
-        Self {
-            frozen: false,
-            ..self
-        }
     }
 
     /// The system time of the read, for the client to freeze its next reads on.
@@ -165,10 +164,10 @@ impl Moment {
         self.as_of.unwrap_or(self.now)
     }
 
-    /// `Cache-Control` of the response.
+    /// `Cache-Control` of the response: [`LIVE`] at any date, the frozen past included.
     #[must_use]
     pub const fn cache_control(&self) -> &'static str {
-        if self.frozen { FROZEN } else { LIVE }
+        LIVE
     }
 }
 
@@ -435,7 +434,8 @@ mod tests {
         );
         assert!(!moment(T + Duration::from_millis(999)).frozen());
         assert!(moment(T + CLOCK_MARGIN).frozen());
-        assert_eq!(moment(T + CLOCK_MARGIN).cache_control(), FROZEN);
+        // 006/H25: frozen or not, a stored response is revalidated before each use.
+        assert_eq!(moment(T + CLOCK_MARGIN).cache_control(), LIVE);
         assert_eq!(moment(T).cache_control(), LIVE);
         let current = Dates::default().at(now, T).unwrap();
         assert!(!current.frozen());

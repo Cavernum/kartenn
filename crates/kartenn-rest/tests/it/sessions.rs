@@ -601,6 +601,8 @@ async fn an_oidc_login_opens_a_session_that_lives_and_closes(pool: PgPool) {
     assert!(end.starts_with(&format!("{base}/logout?")), "{end}");
     assert!(end.contains("id_token_hint="), "REQ-005-8");
     assert!(removes(&out, SESSION), "{:?}", set_cookies(&out));
+    // 006/H25: the browser drops what it stored for the caller who leaves.
+    assert_eq!(out.headers()["clear-site-data"], "\"cache\"");
     let cause: String = sqlx::query_scalar(
         "SELECT details->>'cause' FROM audit.event WHERE name = 'authn.session.closed'",
     )
@@ -1237,6 +1239,29 @@ async fn a_breakglass_session_is_refused_after_one_hour(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(cause, "absolute");
+
+    // 006/H25: any answer to the logout clears the cache of the browser — refused for an
+    // ended session or for none, and at the end of the break-glass session itself.
+    for cookie in [Some(past.as_str()), None] {
+        let refused = f
+            .call(request("POST", "/v1/auth/logout", cookie, true))
+            .await;
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED, "{cookie:?}");
+        assert_eq!(refused.headers()["clear-site-data"], "\"cache\"");
+        assert_eq!(refused.headers()["cache-control"], "private, no-cache");
+    }
+    let out = f
+        .call(request(
+            "POST",
+            "/v1/auth/logout",
+            Some(&format!("{SESSION}={session}")),
+            true,
+        ))
+        .await;
+    assert_eq!(out.status(), StatusCode::SEE_OTHER);
+    assert_eq!(location_of(&out), "/", "no issuer to end a session at");
+    assert!(removes(&out, SESSION));
+    assert_eq!(out.headers()["clear-site-data"], "\"cache\"");
 }
 
 #[kartenn_testing::pg_test]
