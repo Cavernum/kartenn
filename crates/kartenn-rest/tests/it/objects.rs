@@ -2581,6 +2581,109 @@ async fn a_summary_leaves_alike_the_unreadable_and_the_unknown(pool: PgPool) {
     }
 }
 
+/// `GET uri` naming `tag` in `If-None-Match`.
+async fn conditional(app: &Router, uri: &str, tag: &axum::http::HeaderValue) -> Response {
+    app.clone()
+        .oneshot(common::bearer(
+            Request::get(uri)
+                .header("if-none-match", tag)
+                .body(Body::empty())
+                .unwrap(),
+        ))
+        .await
+        .unwrap()
+}
+
+#[kartenn_testing::pg_test]
+async fn a_dated_read_is_revalidated_and_the_rights_judged_again(pool: PgPool) {
+    // Task 006-34a, 006/H25, REQ-006-6: two callers read the same dated URLs in the frozen
+    // past. No header lets a cache serve one the body of the other, nor serve a body
+    // without the server judging the rights again; a tag never earns a 304 to a caller who
+    // would not be served the same bytes, one whose right was withdrawn least of all.
+    let lab = domain(&pool, "lab").await;
+    let net = prefix(&pool, lab, "10.1.2.0/24").await;
+    journal_of(&pool, "prefix").await;
+    let asserted: time::OffsetDateTime = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let as_of = asserted
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap()
+        .replace('+', "%2B");
+    let uris = [
+        format!("/v1/prefixes/{net}?as_of={as_of}"),
+        format!("/v1/prefixes?as_of={as_of}"),
+        format!("/v1/prefixes/{net}/history?as_of={as_of}"),
+    ];
+    let full = person(&pool, &READ_ALL, ("global", None)).await;
+    let leaving = full.identity;
+    // No bound on the writes: a second past `asserted`, these reads are in the frozen past.
+    let reader = app_bounded(&pool, full, Duration::ZERO);
+    let blind = app_bounded(
+        &pool,
+        person(&pool, &["core.prefix.read"], ("global", None)).await,
+        Duration::ZERO,
+    );
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+
+    let mut tags = Vec::new();
+    for uri in &uris {
+        let (status, shown, body) = answer(&reader, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        let (status, cut, other) = answer(&blind, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_ne!(body, other, "{uri}: the domain is summarised for one only");
+        for headers in [&shown, &cut] {
+            // Stored by the browser of the caller alone, never used again unvalidated;
+            // nothing gives it a freshness of its own.
+            assert_eq!(headers["cache-control"], "private, no-cache", "{uri}");
+            assert!(!headers.contains_key("expires"), "{uri}");
+        }
+        assert_ne!(shown["etag"], cut["etag"], "{uri}: a tag per body");
+
+        // The tag of one earns the other their own body, never a 304 on what they do not see.
+        let crossed = conditional(&blind, uri, &shown["etag"]).await;
+        assert_eq!(crossed.status(), StatusCode::OK, "{uri}");
+        assert_eq!(crossed.headers()["etag"], cut["etag"], "{uri}");
+        let bytes = crossed.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(bytes.to_vec(), other, "{uri}");
+        // Their own tag: 304, under the same directives (RFC 9110 §15.4.5).
+        let unchanged = conditional(&reader, uri, &shown["etag"]).await;
+        assert_eq!(unchanged.status(), StatusCode::NOT_MODIFIED, "{uri}");
+        assert_eq!(unchanged.headers()["cache-control"], "private, no-cache");
+        tags.push(shown["etag"].clone());
+    }
+
+    // The rights of the reader are withdrawn: the body their browser stored is validated
+    // before any use, and the validation is refused as the read would be.
+    let withdrawn = sqlx::query("DELETE FROM group_member WHERE identity_id = $1")
+        .bind(leaving)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(withdrawn.rows_affected(), 1);
+    for (uri, tag) in uris.iter().zip(&tags) {
+        let refused = conditional(&reader, uri, tag).await;
+        let unconditional = get(&reader, uri).await;
+        assert_eq!(refused.status(), unconditional.status(), "{uri}");
+        // The object and its history are refused; the page is that of a caller who reads
+        // nothing. Never a 304 on the body stored before.
+        assert_ne!(refused.status(), StatusCode::NOT_MODIFIED, "{uri}");
+        assert_eq!(
+            refused.status().is_success(),
+            uri.starts_with("/v1/prefixes?"),
+            "{uri}: {}",
+            refused.status()
+        );
+        let bytes = refused.into_body().collect().await.unwrap().to_bytes();
+        assert!(
+            !String::from_utf8_lossy(&bytes).contains("10.1.2.0/24"),
+            "{uri}"
+        );
+    }
+}
+
 #[kartenn_testing::pg_test]
 async fn a_filter_on_an_unreadable_link_answers_as_on_an_unknown_one(pool: PgPool) {
     // Task 006-35, REQ-006-42: `domain=<slug>` and `parent=<slug>` match the objects whose

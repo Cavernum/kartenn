@@ -421,7 +421,8 @@ async fn labels_read_at_a_date(pool: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{past}");
-    assert_eq!(headers[header::CACHE_CONTROL], "private, max-age=86400");
+    // 006/H25: the spaces served depend on the rights held now, at a past `as_of` too.
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
     assert!(
         past["spaces"].get("value").is_none(),
         "nothing asserted then: {past}"

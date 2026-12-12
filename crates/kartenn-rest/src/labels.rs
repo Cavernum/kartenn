@@ -32,10 +32,6 @@ use crate::dated::{Dates, DatesParams, ETag, LIVE, Moment};
 use crate::objects::{Api, store};
 use crate::problem::{Problem, ProblemKind};
 
-/// `Cache-Control` of a read at an `as_of` in the past: the stored labels no longer
-/// change there, the compiled ones only with the version of the server (R22).
-pub const PAST: &str = "private, max-age=86400";
-
 /// How long an instance keeps a dictionary read at present before reading it again,
 /// even at the same revision (a value whose validity starts later appears without a
 /// write).
@@ -404,14 +400,9 @@ async fn labels(
     };
     let out = response.headers_mut();
     out.insert(header::ETAG, etag.header_value());
-    out.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(if moment.as_of.is_some() && moment.frozen() {
-            PAST
-        } else {
-            LIVE
-        }),
-    );
+    // The spaces served are those the caller may read now: revalidated at any date
+    // (006/H25).
+    out.insert(header::CACHE_CONTROL, HeaderValue::from_static(LIVE));
     out.insert(header::VARY, HeaderValue::from_static("Accept-Language"));
     if let Ok(language) = HeaderValue::from_str(served) {
         out.insert(header::CONTENT_LANGUAGE, language);

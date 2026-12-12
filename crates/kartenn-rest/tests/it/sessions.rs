@@ -601,6 +601,8 @@ async fn an_oidc_login_opens_a_session_that_lives_and_closes(pool: PgPool) {
     assert!(end.starts_with(&format!("{base}/logout?")), "{end}");
     assert!(end.contains("id_token_hint="), "REQ-005-8");
     assert!(removes(&out, SESSION), "{:?}", set_cookies(&out));
+    // 006/H25: the browser drops what it stored for the caller who leaves.
+    assert_eq!(out.headers()["clear-site-data"], "\"cache\"");
     let cause: String = sqlx::query_scalar(
         "SELECT details->>'cause' FROM audit.event WHERE name = 'authn.session.closed'",
     )

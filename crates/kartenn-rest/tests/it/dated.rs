@@ -1,7 +1,7 @@
 //! Dated reads and their cache against the database (spec 006, REQ-006-5, 6; task 006-9),
 //! on a route that reads one object as the routes of 006-12 will: a date without offset
-//! refused, 304 while the object is unchanged then 200 after a changeset, `immutable`
-//! only beyond the bound of the writes.
+//! refused, 304 while the object is unchanged then 200 after a changeset, the frozen
+//! past revalidated as any read (006/H25).
 
 use std::time::Duration;
 
@@ -12,7 +12,7 @@ use axum::http::{HeaderMap, Request, StatusCode, header};
 use axum::response::Response;
 use axum::routing::get;
 use http_body_util::BodyExt;
-use kartenn_rest::dated::{Dates, FROZEN, LIVE, respond_object};
+use kartenn_rest::dated::{Dates, LIVE, respond_object};
 use kartenn_rest::problem::{Problem, ProblemKind};
 use kartenn_store_pg::read;
 use sqlx::PgPool;
@@ -157,9 +157,9 @@ async fn not_modified_until_a_changeset(pool: PgPool) -> sqlx::Result<()> {
 }
 
 #[kartenn_testing::pg_test]
-async fn immutable_only_beyond_the_bound(pool: PgPool) -> sqlx::Result<()> {
+async fn the_frozen_past_is_revalidated_as_any_read(pool: PgPool) -> sqlx::Result<()> {
     // No bound on the writes: only the clock margin (1 s) separates the past from the
-    // frozen past.
+    // frozen past, where the same body is served again, never `immutable` (006/H25).
     let app = app(pool.clone(), Duration::ZERO);
     let id = Uuid::now_v7();
     domain(&pool, id, "lab").await?;
@@ -174,10 +174,15 @@ async fn immutable_only_beyond_the_bound(pool: PgPool) -> sqlx::Result<()> {
 
     tokio::time::sleep(Duration::from_millis(1100)).await;
     let first = call(&app, &uri, None).await;
-    assert_eq!(header_of(&first, &header::CACHE_CONTROL), FROZEN);
+    assert_eq!(header_of(&first, &header::CACHE_CONTROL), LIVE);
+    let etag = header_of(&first, &header::ETAG).to_owned();
     let second = call(&app, &uri, None).await;
-    assert_eq!(header_of(&second, &header::CACHE_CONTROL), FROZEN);
+    assert_eq!(header_of(&second, &header::CACHE_CONTROL), LIVE);
+    assert_eq!(header_of(&second, &header::ETAG), etag);
     assert_eq!(body(first).await, body(second).await);
+    let unchanged = call(&app, &uri, Some(&etag)).await;
+    assert_eq!(unchanged.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(header_of(&unchanged, &header::CACHE_CONTROL), LIVE);
 
     let now: OffsetDateTime = sqlx::query_scalar("SELECT clock_timestamp()")
         .fetch_one(&pool)

@@ -1680,8 +1680,8 @@ routeur complet, sauf mention « vrai TCP ».
   kartenn-rest contract`
   - où : `crates/kartenn-rest/src/summary.rs` (27-31, 83), `specs/006-api-rest/decisions.md`
     (H23)
-- [ ] 34. Cache des réponses qui dépendent des droits (sécurité, antérieur à la 33a,
-  relevé par sa revue) : `FROZEN` (`private, immutable`, un an, `dated.rs:30`) s'applique
+- [ ] 34. Cache des réponses qui dépendent des droits (découpée le 2026-12-12 : 34a
+  serveur, 34b shell et SDK ; sécurité, antérieur à la 33a, relevé par sa revue) : `FROZEN` (`private, immutable`, un an, `dated.rs:30`) s'applique
   à des corps qui dépendent des droits de l'appelant « maintenant » (porte de l'objet,
   lot de la 31, résumés de la 33a), et aucune réponse ne porte `Vary` sur
   l'authentification. Après un retrait de droit, le navigateur garde l'ancien corps un
@@ -1699,6 +1699,65 @@ routeur complet, sauf mention « vrai TCP ».
     (`Clear-Site-Data` et cache du SDK). Écartées : revalidation sans purge ; durée bornée
     avec `Vary` sur l'authentification. La tâche commence par la décision de cache
     amendée (`decisions.md`) ; budgets de navigation dans le passé à remesurer.
+  - [x] 34a. Serveur : décision H25, toute lecture `private, no-cache` avec son `ETag`,
+    passé figé compris, `Clear-Site-Data: "cache"` à la déconnexion — verify :
+    `k-check -p kartenn-rest a_dated_read the_frozen_past sessions labels`
+    - où : `crates/kartenn-rest/src/dated.rs` (`LIVE`, `Moment::cache_control`),
+      `crates/kartenn-rest/src/labels.rs`, `crates/kartenn-rest/src/auth.rs` (`logout`),
+      `specs/006-api-rest/decisions.md` (H4, H25)
+    fait : `decisions.md` (H25, H4 amendée, synthèse), `requirements.md` (REQ-006-6
+    amendée, acceptation), `design.md` (« Lectures datées et cache », historique) ;
+    `docs/reference/api-http.md` (section « Cache et droits », sources relues : RFC 9111
+    §5.2.2.4 et §5.2.2.7, RFC 9110 §13.1.2, §13.2.1, §15.4.5, RFC 8246 §2, Clear Site
+    Data §3.1, §3.2, §4.2, §4.2.3, §5.2), `docs/reference/langues-negociation.md`,
+    `docs/spec/interfaces.md`, ADR 0022, 0037, 0040 (amendements datés).
+    `crates/kartenn-rest/src/dated.rs` : `FROZEN` et `Moment::live` retirés,
+    `Moment::cache_control` rend `LIVE` à toute date, `CLEAR_CACHE` ; `labels.rs` : `PAST`
+    (`private, max-age=86400`) retiré ; `objects.rs`, `modules.rs` : l'historique n'est
+    plus un cas à part ; `auth.rs` : `logout` pose `Clear-Site-Data: "cache"` sur toute
+    réponse de la route, refus compris. Tests : `rest/tests/it/objects.rs`
+    `a_dated_read_is_revalidated_and_the_rights_judged_again` (deux appelants, objet, page
+    et historique au passé figé : `private, no-cache`, une étiquette par corps, l'étiquette
+    de l'un vaut à l'autre un 200 avec son propre corps ; droits retirés, la relecture
+    conditionnelle répond comme la lecture sans condition, jamais 304) ;
+    `rest/tests/it/dated.rs` `the_frozen_past_is_revalidated_as_any_read` (remplace
+    `immutable_only_beyond_the_bound`) ; `dated.rs` (unité) ; `rest/tests/it/labels.rs`
+    (`as_of` passé) ; `rest/tests/it/sessions.rs` (en-tête de la déconnexion).
+    choix : `Moment::frozen()` et le paramètre `bound` de `Dates::at` gardés (une
+    quarantaine d'appels dans six crates), bien que plus rien ne les lise hors des
+    tests ; `"cache"` seul, ni `"storage"` ni `"cookies"` ; en-tête sur les refus de la
+    déconnexion aussi ; le dictionnaire `/v1/labels` compris dans la règle (ses espaces
+    sont filtrés par droits) ; la description OpenAPI de la déconnexion inchangée, pour
+    ne pas régénérer le schéma du SDK ici (34b).
+    reste : budgets de navigation dans le passé (D14, H15 : `http.read-past`,
+    `rbac.read-past`, bancs web) à remesurer par la session principale, une lecture au
+    passé coûtant désormais un aller-retour conditionnel et la lecture complète côté
+    serveur ; retirer `Moment::frozen` et `bound` si rien ne les reprend ; prise en
+    charge de `Clear-Site-Data: "cache"` par navigateur non vérifiée
+    (`docs/reference/api-http.md`) ; les réponses de `/v1` qui ne passent pas par
+    `dated::respond` et ne posent aucun `Cache-Control` (non recensées ici) restent sans
+    directive, donc ouvertes à une fraîcheur heuristique (RFC 9111 §4.2.2) : un défaut
+    posé par le transport serait à arbitrer ; une page lue sans aucun droit répond 200 vide plutôt
+    qu'un refus (constaté par le test, comportement antérieur).
+  - [ ] 34b. Shell et SDK : la déconnexion ne laisse rien du cache, et le client ne sert
+    plus une lecture datée sans revalidation — le cache de requêtes du SDK est vidé à la
+    déconnexion (et à toute fin de session : 401 en cours d'usage, nouvelle connexion
+    sous une autre identité) ; les clés datées (`isImmutable`, `IMMUTABLE` :
+    `staleTime: Infinity`, 30 min en mémoire) suivent la fraîcheur de leur famille et
+    sont revalidées (304) au lieu d'être tenues pour immuables, ou l'écart est arbitré
+    et écrit dans l'ADR 0037 ; la description OpenAPI de `POST /v1/auth/logout` nomme
+    `Clear-Site-Data: "cache"` et le schéma du SDK est régénéré ; les specs 007 et 021
+    qui citent le passé `immutable` sont alignées sur H25 — verify : `k-web2-check
+    --base main` (Vitest : après `logout`, le cache de requêtes est vide ; une clé datée
+    relue envoie `If-None-Match`), `k-check -p kartenn-rest contract`
+    - où : `web/v2/sdk/src/data/cache.ts` (`IMMUTABLE`, `freshness`,
+      `createQueryClient`), `web/v2/sdk/src/data/keys.ts` (`isImmutable`),
+      `web/v2/sdk/src/data/invalidate.ts`, `web/v2/shell/src/session/index.ts`
+      (`clearSensitive`, `logout` : formulaire de premier niveau, la navigation détruit
+      déjà le cache en mémoire), `web/v2/shell/src/session/expiry.ts`,
+      `crates/kartenn-rest/src/auth.rs` (`logout`, description de la réponse 303),
+      `web/v2/sdk/src/api/schema.d.ts` (régénéré), `docs/adr/0037-couche-de-donnees-du-client.md`,
+      `specs/007-web-shell-plugins/`, `specs/021-shell-v2/` (mentions d'`immutable`)
 - [x] 35. Oracle des filtres par clé d'un objet lié (antérieur, relevé par la 33a) :
   `domain=<slug>` et `parent=<slug>` répondent sur la clé d'un lié que l'appelant ne peut
   pas lire — un filtre sur un lié illisible doit répondre comme sur un lié inconnu.
